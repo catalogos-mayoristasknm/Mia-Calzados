@@ -337,7 +337,10 @@ document.addEventListener('keydown',event=>{
 </style>
 <style>
 #packingOrder{box-sizing:border-box;width:min(590px,94vw);max-height:90dvh;border:0;border-radius:18px;padding:0;color:#311d2a;background:#fffaf8;box-shadow:0 20px 80px #26142342}
-#packingOrder::backdrop{background:#241524bb}
+#packingOrder::backdrop,#longOrder::backdrop{background:#241524bb}
+#longOrder{box-sizing:border-box;width:min(590px,94vw);max-height:90dvh;border:0;border-radius:18px;color:#311d2a;background:#fffaf8}
+#longOrderText{display:block;width:100%;box-sizing:border-box;margin:10px 0;font:inherit}
+.long-order-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .packing-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#fff;position:sticky;top:0;border-bottom:1px solid #e8dade}
 .packing-head h2{margin:0;font:600 22px Georgia,serif}
 #packingRows{padding:0 18px}
@@ -683,7 +686,13 @@ async function catalogCompress(file){
 </div>
  <div class="admin-pane" data-pane="pedidos"><div class="panel"><h2>🧾 Pedidos y consultas</h2><p>Actualmente los clientes envían sus pedidos a WhatsApp de Mia Calzados. Las conversaciones no se registran automáticamente como pedidos en este panel.</p><p>Podés revisarlos directamente desde el WhatsApp del negocio.</p><a class="action-link" href="https://wa.me/543704417734" target="_blank" rel="noopener">Abrir WhatsApp de Mia</a></div></div>
  <div class="admin-pane" data-pane="ajustes"><div class="panel"><h2>⚙ Ajustes</h2><p><strong>Negocio:</strong> Mayorista Mia Calzados</p><p><strong>Pedidos:</strong> WhatsApp +54 370 441-7734</p><p><strong>Precios:</strong> por par, desde 3 pares y por docena surtida según el modelo</p><p><strong>Stock:</strong> no se controla por cantidad; los talles y colores se consultan</p><div class="settings-actions"><button type="button" onclick="load().then(()=>msg('Catálogo actualizado'))">Actualizar productos</button><button type="button" class="light" onclick="logout()">Cerrar sesión</button></div></div></div>
- </div></section></main><dialog id="packingOrder" aria-labelledby="packingTitle"><div class="packing-head"><h2 id="packingTitle">Detalle del pedido</h2><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="packingRows"></div></dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer>Mayorista Mia Calzados · Consultas: +54 370 441-7734</footer><script>
+ </div></section></main><dialog id="packingOrder" aria-labelledby="packingTitle"><div class="packing-head"><h2 id="packingTitle">Detalle del pedido</h2><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="packingRows"></div></dialog><dialog id="longOrder" aria-labelledby="longOrderTitle">
+ <div class="packing-head"><h2 id="longOrderTitle">Enviar pedido largo</h2><button type="button" onclick="this.closest('dialog').close()">Volver</button></div>
+ <p>Copiá el pedido, abrí el WhatsApp de Mia y pegalo en el chat antes de enviarlo. Así no se corta el detalle.</p>
+ <div class="long-order-actions"><button type="button" id="copyLongOrder">Copiar pedido</button> <a id="openLongOrder" class="action-link" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
+ <p id="longOrderStatus" role="status"></p>
+ <label for="longOrderText">Pedido completo</label><textarea id="longOrderText" rows="6" readonly></textarea>
+ </dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer>Mayorista Mia Calzados · Consultas: +54 370 441-7734</footer><script>
 const SUPABASE_URL='https://keirzwfqlineridpubhn.supabase.co',KEY='sb_publishable_kP_Zy42IeRWvoIdRo9oqPw_pVZhMn4Z',WA='543704417734';let sb=null;
 let products=[],variants=[],cart=[],isAdmin=false;const el=id=>document.getElementById(id),peso=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}),fmt=n=>peso.format(n||0),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function msg(s){if(el('catalogLoad'))el('catalogLoad').remove();el('notice').textContent=s;const n=el('adminNotice');if(n)n.textContent=s}function show(id){cambiarSeccion(id)}let entryModel=new URLSearchParams(location.search).get('modelo');
 function clearSharedHighlight(){
@@ -1101,14 +1110,58 @@ el('cartItems').addEventListener('click',event=>{
  const next=el('cartItems').querySelector('[data-index="'+index+'"][data-delta="'+button.dataset.delta+'"]:not(:disabled)')||el('cartItems').querySelector('[data-index="'+index+'"][data-delta="1"]');
  next?.focus();
 });
-function packingLink(items){
- const rows=items.map(x=>[x.product,x.name,x.qty,...(isAssorted(x)?[]:[x.size,x.color])]);
- const url=modelLink(items[0].product);
+const ORDER_PHOTO_LINK_BUDGET=1050, ORDER_WHATSAPP_URL_BUDGET=1800;
+function packingLink(rows){
+ const url=modelLink(rows[0][0]);
  url.search='';
  const bytes=new TextEncoder().encode(JSON.stringify(rows));
  url.hash='pedido='+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  return url.href;
 }
+function packingLinks(items){
+ const links=[];
+ let rows=[],link='',omitted=0;
+ for(const item of items){
+  const row=[item.product,item.name,item.qty,...(isAssorted(item)?[]:[item.size,item.color])];
+  let nextRows=[...rows,row],nextLink=packingLink(nextRows);
+  if(nextLink.length>ORDER_PHOTO_LINK_BUDGET&&rows.length){
+   links.push(link);
+   rows=[];link='';
+   nextRows=[row];nextLink=packingLink(nextRows);
+  }
+  if(nextLink.length>ORDER_PHOTO_LINK_BUDGET){omitted++;continue;}
+  rows=nextRows;link=nextLink;
+ }
+ if(link)links.push(link);
+ return [
+  ...links.map((url,i)=>links.length===1&&!omitted?'Ver pedido con fotos: '+url:
+    'Ver fotos, parte '+(i+1)+' de '+links.length+': '+url),
+  ...(omitted?['Algunos artículos figuran en el texto del pedido, pero no en los enlaces con fotos.']:[])
+ ];
+}
+const orderChatUrl='https://wa.me/'+WA;
+function prepareOrderHandoff(message){
+ const url=orderChatUrl+'?text='+encodeURIComponent(message);
+ if(url.length<=ORDER_WHATSAPP_URL_BUDGET){location.assign(url);return;}
+ el('longOrderText').value=message;
+ el('longOrderStatus').textContent='';
+ el('openLongOrder').href=orderChatUrl;
+ if(!el('longOrder').open)el('longOrder').showModal();
+}
+el('copyLongOrder').addEventListener('click',async()=>{
+ const field=el('longOrderText'),status=el('longOrderStatus');
+ try{
+  await navigator.clipboard.writeText(field.value);
+  status.textContent='Pedido copiado. Abrí WhatsApp y pegalo en el chat.';
+ }catch{
+  field.focus();field.select();
+  status.textContent='El pedido está seleccionado. Copialo y pegalo en el chat de Mia.';
+ }
+});
+el('longOrder').addEventListener('close',()=>{
+ el('longOrderText').value='';
+ el('longOrderStatus').textContent='';
+});
 function showPackingOrder(){
  if(!location.hash.startsWith('#pedido='))return;
  const dialog=el('packingOrder'),list=el('packingRows');
@@ -1126,7 +1179,7 @@ function showPackingOrder(){
    const detail=dozen?qty+' pares · Talles y colores surtidos':'Talle '+esc(size)+' · Color '+esc(color);
    return `<article class="pack-row">${image}<div><span class="pack-type ${dozen?'dozen':''}">${label}</span><h3>${esc(name)}</h3><p>${detail}</p></div></article>`;
   }).join('');
- }catch{list.innerHTML='<p>El enlace está incompleto. Pedí que te reenvíen el mensaje original.</p>'}
+ }catch{list.innerHTML='<p>No se pudo abrir el detalle con fotos. Revisá la lista del pedido en el mensaje de WhatsApp. Si también quedó incompleta, pedí el mensaje original.</p>'}
  if(!dialog.open)dialog.showModal();
 }
 el('packingOrder').addEventListener('close',()=>{
@@ -1154,12 +1207,12 @@ async function sendWhatsApp(){
  const t=['Hola, quiero consultar disponibilidad de este pedido en Mayorista Mia Calzados:',
   'Cliente: '+name,el('phone').value.trim()?'Teléfono: '+el('phone').value.trim():'',
   ...cart.map(x=>isAssorted(x)?`• ${x.name} / ${assortedLabel(x.qty)}`:`• ${x.name} / Talle ${x.size} / ${x.color} / ${x.qty} u.${charges.get(x.product).detail?'':' × '+fmt(cartUnitPrice(x))+' = '+fmt(x.qty*cartUnitPrice(x))+(cartHasPromo(x)?' (mayorista)':'')}`),
-  'Ver pedido con fotos: '+packingLink(cart),
   ...Array.from(charges.values()).filter(g=>g.detail).map(g=>g.item.name+' · '+g.detail),
   'Total estimado: '+fmt(cartTotal()),
   el('notes').value.trim()?'Notas: '+el('notes').value.trim():'',
-  'Quedo a la espera de confirmación de disponibilidad y precio.'].filter(Boolean).join('\n');
- location.assign('https://wa.me/'+WA+'?text='+encodeURIComponent(t));
+  'Quedo a la espera de confirmación de disponibilidad y precio.',
+  ...packingLinks(cart)].filter(Boolean).join('\n');
+ prepareOrderHandoff(t);
 }
 async function refreshAdmin(){if(!sb){el('login').classList.remove('hidden');el('adminArea').classList.add('hidden');msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}let {data:{user}}=await sb.auth.getUser();isAdmin=false;if(user){let r=await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!r.data}el('login').classList.toggle('hidden',isAdmin);el('adminArea').classList.toggle('hidden',!isAdmin);if(isAdmin){await load();renderAdmin()}}async function login(){if(!sb)return msg('Supabase no está disponible. Recargá la página.');let {error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error)return msg('No se pudo ingresar: '+error.message);el('password').value='';await refreshAdmin();if(!isAdmin)msg('Tu cuenta existe, pero no está habilitada en mia_admins')}async function logout(){if(!sb)return;await sb.auth.signOut();isAdmin=false;await refreshAdmin();msg('Sesión cerrada')}function clearForm(){for(const id of ['pid','pname','pprice','pprice3','pdozen','pdesc','pimage'])el(id).value='';el('pcategory').value='Calzados';el('paudience').value='Todos';el('pactive').checked=true;el('formTitle').textContent='Nuevo producto'}async function saveProduct(){
  if(!isAdmin)return;
