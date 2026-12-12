@@ -650,7 +650,7 @@ async function catalogCompress(file){
  <p class="drawer-note">Elegí las cantidades y envianos tu consulta. No se cobra desde esta página.</p>
  <div id="cartItems" class="cart-content"></div><div class="cart-estimate" id="total">Total estimado: $0</div>
  <div class="cart-customer"><label>Tu nombre</label><input id="customer" placeholder="Tu nombre" autocomplete="name"><label>Tu WhatsApp (opcional)</label><input id="phone" placeholder="Número de contacto" inputmode="tel"><label>Observaciones (opcional)</label><textarea id="notes" rows="2" placeholder="Un talle especial, entrega, consultas…"></textarea></div>
- <p class="drawer-note">La disponibilidad de talles y colores se confirma por WhatsApp.</p><button class="checkout" type="button" onclick="sendWhatsApp()">Enviar consulta por WhatsApp</button>
+ <p class="drawer-note">La disponibilidad de talles y colores se confirma por WhatsApp.</p><button class="checkout" type="button" id="sendOrderWhatsApp" onclick="sendWhatsApp()">Enviar consulta por WhatsApp</button><p id="checkoutStatus" class="drawer-note" role="status"></p>
  </aside>
 </section><section id="admin" class="admin-overlay hidden">
  <div class="admin-appbar"><div class="appbar-brand"><span class="mini-kicker">PANEL DE CONTROL</span><strong>Administrar catálogo online</strong></div><button type="button" class="admin-exit" onclick="cambiarSeccion('shop')">✕ Cerrar</button></div>
@@ -1110,34 +1110,15 @@ el('cartItems').addEventListener('click',event=>{
  const next=el('cartItems').querySelector('[data-index="'+index+'"][data-delta="'+button.dataset.delta+'"]:not(:disabled)')||el('cartItems').querySelector('[data-index="'+index+'"][data-delta="1"]');
  next?.focus();
 });
-const ORDER_PHOTO_LINK_BUDGET=1050, ORDER_WHATSAPP_URL_BUDGET=1800;
-function packingLink(rows){
- const url=modelLink(rows[0][0]);
- url.search='';
- const bytes=new TextEncoder().encode(JSON.stringify(rows));
- url.hash='pedido='+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const ORDER_WHATSAPP_URL_BUDGET=1800;
+const orderShareToken=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function saveOrderLink(items){
+ const lines=items.map(x=>[String(x.product),x.qty,...(isAssorted(x)?[]:[String(x.size||'A consultar'),String(x.color||'A consultar')])]);
+ const {data,error}=await sb.rpc('mia_create_order_share_v1',{p_items:lines});
+ if(error||typeof data!=='string'||!orderShareToken.test(data))throw Error('No se pudo guardar el detalle.');
+ const url=modelLink(items[0].product);
+ url.search='';url.hash='orden='+data;
  return url.href;
-}
-function packingLinks(items){
- const links=[];
- let rows=[],link='',omitted=0;
- for(const item of items){
-  const row=[item.product,item.name,item.qty,...(isAssorted(item)?[]:[item.size,item.color])];
-  let nextRows=[...rows,row],nextLink=packingLink(nextRows);
-  if(nextLink.length>ORDER_PHOTO_LINK_BUDGET&&rows.length){
-   links.push(link);
-   rows=[];link='';
-   nextRows=[row];nextLink=packingLink(nextRows);
-  }
-  if(nextLink.length>ORDER_PHOTO_LINK_BUDGET){omitted++;continue;}
-  rows=nextRows;link=nextLink;
- }
- if(link)links.push(link);
- return [
-  ...links.map((url,i)=>links.length===1&&!omitted?'Ver pedido con fotos: '+url:
-    'Ver fotos, parte '+(i+1)+' de '+links.length+': '+url),
-  ...(omitted?['Algunos artículos figuran en el texto del pedido, pero no en los enlaces con fotos.']:[])
- ];
 }
 const orderChatUrl='https://wa.me/'+WA;
 function prepareOrderHandoff(message){
@@ -1162,57 +1143,106 @@ el('longOrder').addEventListener('close',()=>{
  el('longOrderText').value='';
  el('longOrderStatus').textContent='';
 });
+function renderPackingRows(rows,isStored){
+ if(!Array.isArray(rows)||!rows.length)throw Error();
+ return rows.map(row=>{
+  if(!Array.isArray(row)||(isStored?row.length!==6:![3,5].includes(row.length)))throw Error();
+  const [id,name,qty,size,color,photoSnapshot]=row;
+  const dozen=isStored?size===null&&color===null:row.length===3;
+  if(typeof name!=='string'||!Number.isSafeInteger(qty)||qty<1||(dozen&&qty%12))throw Error();
+  const photo=isStored?photoSnapshot:products.find(p=>String(p.id)===String(id))?.image_url;
+  const image=photo&&/^https?:\/\//i.test(photo)?`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(photo)}" alt="${esc(name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>Sin foto</span>`:'<span class="pack-photo">Sin foto</span>';
+  const label=dozen?(qty/12===1?'1 docena surtida':qty/12+' docenas surtidas'):(qty===1?'1 par':qty+' pares');
+  const detail=dozen?qty+' pares · Talles y colores surtidos':'Talle '+esc(size)+' · Color '+esc(color);
+  return `<article class="pack-row">${image}<div><span class="pack-type ${dozen?'dozen':''}">${label}</span><h3>${esc(name)}</h3><p>${detail}</p></div></article>`;
+ }).join('');
+}
 function showPackingOrder(){
  if(!location.hash.startsWith('#pedido='))return;
  const dialog=el('packingOrder'),list=el('packingRows');
  try{
   const bytes=Uint8Array.from(atob(location.hash.slice(8).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
-  const rows=JSON.parse(new TextDecoder().decode(bytes));
-  if(!Array.isArray(rows)||!rows.length)throw Error();
-  list.innerHTML=rows.map(row=>{
-   if(!Array.isArray(row)||![3,5].includes(row.length))throw Error();
-   const [id,name,qty,size,color]=row,dozen=row.length===3;
-   if(typeof name!=='string'||!Number.isSafeInteger(qty)||qty<1||(dozen&&qty%12))throw Error();
-   const photo=products.find(p=>String(p.id)===String(id))?.image_url;
-   const image=photo&&/^https?:\/\//i.test(photo)?`<img src="${esc(photo)}" alt="${esc(name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>Sin foto</span>`:'<span class="pack-photo">Sin foto</span>';
-   const label=dozen?(qty/12===1?'1 docena surtida':qty/12+' docenas surtidas'):(qty===1?'1 par':qty+' pares');
-   const detail=dozen?qty+' pares · Talles y colores surtidos':'Talle '+esc(size)+' · Color '+esc(color);
-   return `<article class="pack-row">${image}<div><span class="pack-type ${dozen?'dozen':''}">${label}</span><h3>${esc(name)}</h3><p>${detail}</p></div></article>`;
-  }).join('');
- }catch{list.innerHTML='<p>No se pudo abrir el detalle con fotos. Revisá la lista del pedido en el mensaje de WhatsApp. Si también quedó incompleta, pedí el mensaje original.</p>'}
+  list.innerHTML=renderPackingRows(JSON.parse(new TextDecoder().decode(bytes)),false);
+ }catch{list.innerHTML='<p>No se pudo abrir el detalle con fotos. Revisá la lista en el mensaje original de WhatsApp.</p>'}
  if(!dialog.open)dialog.showModal();
 }
-el('packingOrder').addEventListener('close',()=>{
- if(location.hash.startsWith('#pedido='))history.replaceState(history.state,'',location.pathname+location.search);
-});
-window.addEventListener('hashchange',showPackingOrder);
-async function sendWhatsApp(){
- if(!cart.length)return msg('Agregá productos primero');
- const name=el('customer').value.trim();if(!name)return msg('Ingresá tu nombre');
- const ids=[...new Set(cart.map(x=>x.product))];
- let current;
- try{
-  const result=await sb.from('mia_products').select('*').in('id',ids);
-  if(result.error)throw result.error;
-  current=new Set(result.data.filter(p=>p.active&&!p.sold_out).map(p=>p.id));
- }catch{return msg('No se pudo verificar la disponibilidad. Volvé a intentar.')}
- if(cart.some(item=>!current.has(item.product))){
-  const removed=cart.filter(item=>!current.has(item.product));
-  cart=cart.filter(item=>current.has(item.product));persistOrder();
-  el('count').textContent='('+cartQty()+')';renderCart();await load();
-  return msg('Revisá tu pedido. Ya no está disponible: '+[...new Set(removed.map(item=>item.name))].join(', '));
+let packingRequest=0;
+async function showStoredOrder(){
+ const hash=location.hash;
+ if(!hash.startsWith('#orden='))return;
+ const dialog=el('packingOrder'),list=el('packingRows'),token=hash.slice(7),request=++packingRequest;
+ list.innerHTML='<p role="status">Cargando el pedido completo…</p>';
+ if(!dialog.open)dialog.showModal();
+ if(!orderShareToken.test(token)){
+  list.innerHTML='<p>El enlace del pedido no está completo. Abrilo desde el WhatsApp original.</p>';return;
  }
- if(!cart.length)return;
- const charges=modelCharges();
- const t=['Hola, quiero consultar disponibilidad de este pedido en Mayorista Mia Calzados:',
-  'Cliente: '+name,el('phone').value.trim()?'Teléfono: '+el('phone').value.trim():'',
-  ...cart.map(x=>isAssorted(x)?`• ${x.name} / ${assortedLabel(x.qty)}`:`• ${x.name} / Talle ${x.size} / ${x.color} / ${x.qty} u.${charges.get(x.product).detail?'':' × '+fmt(cartUnitPrice(x))+' = '+fmt(x.qty*cartUnitPrice(x))+(cartHasPromo(x)?' (mayorista)':'')}`),
-  ...Array.from(charges.values()).filter(g=>g.detail).map(g=>g.item.name+' · '+g.detail),
-  'Total estimado: '+fmt(cartTotal()),
-  el('notes').value.trim()?'Notas: '+el('notes').value.trim():'',
-  'Quedo a la espera de confirmación de disponibilidad y precio.',
-  ...packingLinks(cart)].filter(Boolean).join('\n');
- prepareOrderHandoff(t);
+ try{
+  if(!sb)throw Error();
+  const {data,error}=await sb.rpc('mia_get_order_share_v1',{p_token:token});
+  if(request!==packingRequest||location.hash!==hash||!dialog.open)return;
+  if(error)throw Error();
+  if(!data){
+   list.innerHTML='<p>Este enlace no está disponible o venció. Revisá el mensaje original de WhatsApp.</p>';return;
+  }
+  const content=renderPackingRows(data,true);
+  const total=data.reduce((sum,row)=>sum+BigInt(row[2]),0n).toLocaleString('es-AR');
+  list.innerHTML='<p>'+data.length+' renglones · '+total+' pares (incluye docenas)</p>'+content;
+ }catch{
+  if(request!==packingRequest||location.hash!==hash||!dialog.open)return;
+  list.innerHTML='<p>No se pudo cargar el pedido. Revisá la conexión y volvé a intentar.</p>';
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='Reintentar';retry.onclick=showStoredOrder;list.append(retry);
+ }
+}
+el('packingOrder').addEventListener('close',()=>{
+ ++packingRequest;
+ if(/^#(?:pedido|orden)=/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
+});
+window.addEventListener('hashchange',()=>{
+ if(location.hash.startsWith('#orden='))showStoredOrder();else showPackingOrder();
+});
+async function sendWhatsApp(){
+ const button=el('sendOrderWhatsApp');
+ if(button.disabled)return;
+ const checkoutStatus=el('checkoutStatus'),report=text=>{checkoutStatus.textContent=text;};
+ report('');
+ if(!cart.length)return report('Agregá productos primero');
+ const name=el('customer').value.trim();if(!name)return report('Ingresá tu nombre');
+ const phone=el('phone').value.trim(),notes=el('notes').value.trim();
+ const cartBefore=JSON.stringify(cart),fieldsChanged=()=>cartBefore!==JSON.stringify(cart)||[name,phone,notes].some((v,i)=>v!==el(['customer','phone','notes'][i]).value.trim());
+ const ids=[...new Set(cart.map(x=>x.product))];const current=new Set();
+ button.disabled=true;button.textContent='Preparando tu pedido…';
+ try{
+  try{
+   for(let i=0;i<ids.length;i+=40){
+    const result=await sb.from('mia_products').select('id,active,sold_out').in('id',ids.slice(i,i+40));
+    if(result.error)throw result.error;
+    result.data.filter(p=>p.active&&!p.sold_out).forEach(p=>current.add(p.id));
+   }
+  }catch{return report('No se pudo verificar la disponibilidad. Volvé a intentar.')}
+  if(fieldsChanged())return report('El pedido cambió. Revisalo y volvé a enviarlo.');
+  if(cart.some(item=>!current.has(item.product))){
+   const removed=cart.filter(item=>!current.has(item.product));
+   cart=cart.filter(item=>current.has(item.product));persistOrder();
+   el('count').textContent='('+cartQty()+')';renderCart();await load();
+   return report('Revisá tu pedido. Ya no está disponible: '+[...new Set(removed.map(item=>item.name))].join(', '));
+  }
+  const charges=modelCharges(),total=fmt(cartTotal()),qty=cartQty(),lineCount=cart.length;
+  const itemSummary=cart.map(x=>isAssorted(x)?`• ${x.name} / ${assortedLabel(x.qty)}`:`• ${x.name} / Talle ${x.size} / ${x.color} / ${x.qty} u.${charges.get(x.product).detail?'':' × '+fmt(cartUnitPrice(x))+' = '+fmt(x.qty*cartUnitPrice(x))+(cartHasPromo(x)?' (mayorista)':'')}`);
+  const grouped=Array.from(charges.values()).filter(g=>g.detail).map(g=>g.item.name+' · '+g.detail);
+  const link=await saveOrderLink(cart);
+  if(fieldsChanged())return report('El pedido cambió. Revisalo y volvé a enviarlo.');
+  const header=['Hola, quiero consultar disponibilidad de este pedido en Mayorista Mia Calzados:',
+   'Cliente: '+name,phone?'Teléfono: '+phone:'','Ver pedido completo con fotos: '+link].filter(Boolean);
+  const footer=['Total estimado: '+total,notes?'Notas: '+notes:'','Quedo a la espera de confirmación de disponibilidad y precio.'].filter(Boolean);
+  const full=[...header,...itemSummary,...grouped,...footer].join('\n');
+  const compact=[...header,'Cantidad: '+qty+' pares en '+lineCount+' renglones (incluye docenas).',...footer].join('\n');
+  prepareOrderHandoff((orderChatUrl+'?text='+encodeURIComponent(full)).length<=ORDER_WHATSAPP_URL_BUDGET?full:compact);
+ }catch{
+  report('No se pudo crear el enlace del pedido. Tu carrito sigue guardado. Volvé a intentar.');
+ }finally{
+  button.disabled=false;button.textContent='Enviar consulta por WhatsApp';
+ }
 }
 async function refreshAdmin(){if(!sb){el('login').classList.remove('hidden');el('adminArea').classList.add('hidden');msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}let {data:{user}}=await sb.auth.getUser();isAdmin=false;if(user){let r=await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!r.data}el('login').classList.toggle('hidden',isAdmin);el('adminArea').classList.toggle('hidden',!isAdmin);if(isAdmin){await load();renderAdmin()}}async function login(){if(!sb)return msg('Supabase no está disponible. Recargá la página.');let {error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error)return msg('No se pudo ingresar: '+error.message);el('password').value='';await refreshAdmin();if(!isAdmin)msg('Tu cuenta existe, pero no está habilitada en mia_admins')}async function logout(){if(!sb)return;await sb.auth.signOut();isAdmin=false;await refreshAdmin();msg('Sesión cerrada')}function clearForm(){for(const id of ['pid','pname','pprice','pprice3','pdozen','pdesc','pimage'])el(id).value='';el('pcategory').value='Calzados';el('paudience').value='Todos';el('pactive').checked=true;el('formTitle').textContent='Nuevo producto'}async function saveProduct(){
  if(!isAdmin)return;
@@ -1462,7 +1492,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.getElementById('sideLogo').src=document.getElementById('adminLogo').src=document.querySelector('.catalog-brand img').src;
  try { if(window.supabase) sb=window.supabase.createClient(SUPABASE_URL,KEY); }
 catch(e){ console.error('Error al iniciar Supabase:',e); }
-showPackingOrder();
+if(location.hash.startsWith('#orden='))showStoredOrder();else showPackingOrder();
 if(sb){load()}else{msg('No se pudo conectar a Supabase. Revisá la conexión a internet y actualizá la página.')}
 });
 </script><dialog id="buyDialog" aria-labelledby="buyTitle">
