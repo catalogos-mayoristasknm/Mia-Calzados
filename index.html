@@ -285,6 +285,7 @@ function setAdminTab(tab){
  menu.setAttribute('aria-expanded','false');
  document.getElementById('menuSection').textContent=document.querySelector('[data-admin-tab].active').textContent;
  if(tab==='productos'&&typeof renderAdmin==='function')renderAdmin();
+ if(tab==='estadisticas'&&typeof loadMiaStats==='function')loadMiaStats();
 }
 function openProductPhoto(productId){
  const p=typeof products!=='undefined'?products.find(p=>p.id===productId):null;
@@ -317,6 +318,19 @@ document.addEventListener('keydown',event=>{
 #admin .menu-switch{display:none}
 #admin .admin-sectionheading{margin:0 0 16px}
 #admin .admin-pane{min-width:0}
+.mia-stats-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mia-stats-controls h3{flex:1 0 100%;margin-bottom:0}
+.mia-stats-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.mia-stats-card{padding:12px;background:#fff5f9;border:1px solid #edd9e3;border-radius:10px}
+.mia-stats-card strong{display:block;font-size:1.4rem;color:#8a214c}
+.mia-stats-trend{display:grid;gap:6px;max-height:370px;overflow:auto;padding-bottom:8px}
+.mia-stats-day{display:grid;grid-template-columns:82px 1fr 42px;align-items:center;gap:8px;font-size:.84rem}
+.mia-stats-day meter{width:100%}
+.mia-stats-table{overflow:auto}.mia-stats-table table{width:100%;min-width:530px;border-collapse:collapse;text-align:left}
+.mia-stats-table th,.mia-stats-table td{padding:8px;border-bottom:1px solid #ebdce3}
+@media(max-width:600px){#miaSiteFooter{padding-bottom:84px}}
+#miaAnalyticsPrivacy{font:inherit;font-size:.8rem;background:transparent;color:inherit;text-decoration:underline;border:0;padding:4px 10px}
+
 #admin .admin-pane>.panel{border-color:#dedbe3;box-shadow:0 3px 12px #26203208}
 #admin .model-item{padding:14px 0;border-top:1px solid #e4dfe6}
 #admin .model-line{display:flex;align-items:center;gap:12px}
@@ -661,6 +675,7 @@ async function catalogCompress(file){
   <button type="button" role="tab" data-admin-tab="agregar" onclick="setAdminTab('agregar')">Agregar modelo</button>
   <button type="button" role="tab" data-admin-tab="rapida" onclick="setAdminTab('rapida')">Carga rápida</button>
   <button type="button" role="tab" data-admin-tab="pedidos" onclick="setAdminTab('pedidos')">Pedidos</button>
+  <button type="button" role="tab" data-admin-tab="estadisticas" aria-selected="false" onclick="setAdminTab('estadisticas')">Estadísticas</button>
   <button type="button" role="tab" data-admin-tab="ajustes" onclick="setAdminTab('ajustes')">Ajustes</button>
  </div></div>
  <div class="admin-pane active" data-pane="productos"><div class="admin-sectionheading"><div><span class="eyebrow">TU CATÁLOGO</span><h2>Productos guardados</h2></div><button type="button" onclick="setAdminTab('agregar')">＋ Nuevo producto</button></div>
@@ -685,6 +700,21 @@ async function catalogCompress(file){
 </div></div>
 </div>
  <div class="admin-pane" data-pane="pedidos"><div class="panel"><h2>🧾 Pedidos y consultas</h2><p>Actualmente los clientes envían sus pedidos a WhatsApp de Mia Calzados. Las conversaciones no se registran automáticamente como pedidos en este panel.</p><p>Podés revisarlos directamente desde el WhatsApp del negocio.</p><a class="action-link" href="https://wa.me/543704417734" target="_blank" rel="noopener">Abrir WhatsApp de Mia</a></div></div>
+ <div class="admin-pane" data-pane="estadisticas">
+  <div class="admin-sectionheading"><div><span class="eyebrow">ACTIVIDAD DEL CATÁLOGO</span><h2>Estadísticas</h2></div></div>
+  <div class="panel mia-stats">
+   <div class="mia-stats-controls"><label for="miaStatsDays">Período</label><select id="miaStatsDays"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select><button type="button" class="light" id="miaStatsReload">Actualizar</button></div>
+   <p class="muted">Desde la activación. Cada navegador cuenta una vez como visitante en el período y como máximo una visita por día. Horario de Formosa.</p>
+   <p id="miaStatsStatus" role="status" aria-live="polite"></p>
+   <div id="miaStatsReport" hidden>
+    <div id="miaStatsCards" class="mia-stats-cards"></div>
+    <h3>Visitas por día</h3><div id="miaStatsTrend" class="mia-stats-trend"></div>
+    <div class="mia-stats-controls"><h3>Interacción por producto</h3><label for="miaStatsOrder">Ordenar por</label><select id="miaStatsOrder"><option value="interested">Visitantes interesados</option><option value="opens">Aperturas de ficha</option><option value="cart">Agregados al pedido</option><option value="inquiries">Consultas preparadas</option></select></div>
+    <p class="muted">Una interacción de cada tipo por navegador, producto y día. Preparar una consulta no confirma que se haya enviado o que haya habido una venta.</p>
+    <div id="miaStatsProducts"></div>
+   </div>
+  </div>
+ </div>
  <div class="admin-pane" data-pane="ajustes"><div class="panel"><h2>⚙ Ajustes</h2><p><strong>Negocio:</strong> Mayorista Mia Calzados</p><p><strong>Pedidos:</strong> WhatsApp +54 370 441-7734</p><p><strong>Precios:</strong> por par, desde 3 pares y por docena surtida según el modelo</p><p><strong>Stock:</strong> no se controla por cantidad; los talles y colores se consultan</p><div class="settings-actions"><button type="button" onclick="load().then(()=>msg('Catálogo actualizado'))">Actualizar productos</button><button type="button" class="light" onclick="logout()">Cerrar sesión</button></div></div></div>
  </div></section></main><dialog id="packingOrder" aria-labelledby="packingTitle"><div class="packing-head"><h2 id="packingTitle">Detalle del pedido</h2><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="packingRows"></div></dialog><dialog id="longOrder" aria-labelledby="longOrderTitle">
  <div class="packing-head"><h2 id="longOrderTitle">Enviar pedido largo</h2><button type="button" onclick="this.closest('dialog').close()">Volver</button></div>
@@ -692,7 +722,7 @@ async function catalogCompress(file){
  <div class="long-order-actions"><button type="button" id="copyLongOrder">Copiar pedido</button> <a id="openLongOrder" class="action-link" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
  <p id="longOrderStatus" role="status"></p>
  <label for="longOrderText">Pedido completo</label><textarea id="longOrderText" rows="6" readonly></textarea>
- </dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer>Mayorista Mia Calzados · Consultas: +54 370 441-7734</footer><script>
+ </dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer id="miaSiteFooter">Mayorista Mia Calzados · Consultas: +54 370 441-7734 <button type="button" id="miaAnalyticsPrivacy" class="light" aria-pressed="false">Desactivar estadísticas anónimas</button></footer><script>
 const SUPABASE_URL='https://keirzwfqlineridpubhn.supabase.co',KEY='sb_publishable_kP_Zy42IeRWvoIdRo9oqPw_pVZhMn4Z',WA='543704417734';let sb=null;
 let products=[],variants=[],cart=[],isAdmin=false;const el=id=>document.getElementById(id),peso=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}),fmt=n=>peso.format(n||0),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function msg(s){if(el('catalogLoad'))el('catalogLoad').remove();el('notice').textContent=s;const n=el('adminNotice');if(n)n.textContent=s}function show(id){cambiarSeccion(id)}let entryModel=new URLSearchParams(location.search).get('modelo');
 function clearSharedHighlight(){
@@ -780,6 +810,7 @@ async function load(){
  if(!p.error&&early){
   products=p.data||[];
   renderProducts(entryModel);
+  trackMiaSignal(0);
   entryModel=null;
   showPackingOrder();
  }
@@ -890,6 +921,7 @@ productGrid.addEventListener('click',event=>{
   persistOrder();
   el('count').textContent='('+cartQty()+')';
   updateBar();
+  trackMiaSignal(2,product.id);
   button.closest('article').querySelector('.choice-note').textContent='Docena agregada. '+assortedLabel(row?.qty||12)+' en tu pedido.';
   return;
  }
@@ -1120,6 +1152,108 @@ async function saveOrderLink(items){
  url.search='';url.hash='orden='+data;
  return url.href;
 }
+const miaStatsOptout='mia.analytics.optout.v1',miaStatsBrowser='mia.analytics.browser.v1';
+let miaAnalyticsID=null,miaSignalTimer=null,miaSignals=new Map(),miaSentSignals=new Set();
+const miaPreviewStats=[...['#orden=','#pedido=']].some(prefix=>location.hash.startsWith(prefix));
+function miaPrivacyOff(){
+ try{return localStorage.getItem(miaStatsOptout)==='1'}catch{return true}
+}
+function miaDNT(){return navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'}
+function miaToggleStatsLabel(){
+ const button=el('miaAnalyticsPrivacy');
+ button.hidden=miaDNT();
+ button.setAttribute('aria-pressed',String(miaPrivacyOff()));
+ button.textContent=miaPrivacyOff()?'Permitir estadísticas anónimas':'Desactivar estadísticas anónimas';
+}
+el('miaAnalyticsPrivacy').addEventListener('click',()=>{
+ try{
+  if(miaPrivacyOff())localStorage.removeItem(miaStatsOptout);else{
+   localStorage.setItem(miaStatsOptout,'1');localStorage.removeItem(miaStatsBrowser);
+   miaAnalyticsID=null;miaSignals.clear();miaSentSignals.clear();
+  }
+ }catch{}
+ miaToggleStatsLabel();
+});
+miaToggleStatsLabel();
+function miaBrowserID(){
+ if(miaAnalyticsID)return miaAnalyticsID;
+ try{
+  let value=JSON.parse(localStorage.getItem(miaStatsBrowser)||'null');
+  if(!value?.id||!Number.isFinite(value.created)||Date.now()-value.created>90*86400000){
+   value={id:crypto.randomUUID(),created:Date.now()};
+   localStorage.setItem(miaStatsBrowser,JSON.stringify(value));
+  }
+  return (miaAnalyticsID=value.id);
+ }catch{return null}
+}
+function trackMiaSignal(signal,id,immediate=false){
+ if(miaPreviewStats||miaDNT()||miaPrivacyOff()||document.body.classList.contains('admin-open')||!miaBrowserID())return;
+ const k=signal+':'+(id||'');
+ if(!miaSentSignals.has(k)&&!miaSignals.has(k))miaSignals.set(k,signal?[signal,String(id)]:[0]);
+ if(immediate){flushMiaSignals();return}
+ if(miaSignalTimer===null)miaSignalTimer=setTimeout(flushMiaSignals,350);
+}
+function flushMiaSignals(){
+ clearTimeout(miaSignalTimer);miaSignalTimer=null;
+ if(miaPrivacyOff()||miaDNT()||!miaSignals.size)return;
+ const browser=miaBrowserID();
+ if(!browser)return;
+ while(miaSignals.size){
+  const entries=Array.from(miaSignals.entries()).slice(0,120);
+  for(const [key] of entries){miaSignals.delete(key);miaSentSignals.add(key)}
+  fetch(SUPABASE_URL+'/rest/v1/rpc/mia_record_signals_v1',{
+   method:'POST',keepalive:true,referrerPolicy:'no-referrer',
+   headers:{apikey:KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_browser:browser,p_signals:entries.map(entry=>entry[1])})
+  }).then(res=>{if(!res.ok)throw Error()}).catch(()=>{for(const [key] of entries)miaSentSignals.delete(key)});
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushMiaSignals()});
+
+let miaStatsRequest=0,miaStatsData=null,miaStatsCache=null;
+function resetMiaStats(){
+ ++miaStatsRequest;miaStatsData=null;miaStatsCache=null;
+ el('miaStatsReport').hidden=true;el('miaStatsCards').replaceChildren();el('miaStatsTrend').replaceChildren();
+ el('miaStatsProducts').replaceChildren();el('miaStatsStatus').textContent='';
+}
+const miaInteger=new Intl.NumberFormat('es-AR');
+function renderMiaProductStats(){
+ const box=el('miaStatsProducts'),choice=el('miaStatsOrder').value;
+ const rows=Array.isArray(miaStatsData?.products)?miaStatsData.products.slice():[];
+ rows.sort((a,b)=>b[choice]-a[choice]||b.interested-a.interested||a.name.localeCompare(b.name,'es'));
+ if(!rows.length){box.textContent='Todavía no se registraron interacciones con productos en este período.';return}
+ box.innerHTML='<div class="mia-stats-table" tabindex="0" aria-label="Interacción por producto"><table><thead><tr><th scope="col">Modelo</th><th scope="col">Interesados</th><th scope="col">Aperturas</th><th scope="col">Al pedido</th><th scope="col">Consultas</th></tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th>'+['interested','opens','cart','inquiries'].map(k=>'<td>'+miaInteger.format(Number(row[k])||0)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function renderMiaStats(data){
+ miaStatsData=data;
+ el('miaStatsStatus').textContent=data.visits?'':'Todavía no se registraron visitas en este período.';
+ el('miaStatsCards').innerHTML=[['Visitantes estimados','visitors'],['Visitas diarias acumuladas','visits'],['Aperturas de fichas','opens'],['Agregados al pedido','cart'],['Visitantes con consulta preparada','inquiries']]
+  .map(([label,key])=>'<div class="mia-stats-card"><strong>'+miaInteger.format(Number(data[key])||0)+'</strong><span>'+label+'</span></div>').join('');
+ const days=Array.isArray(data.daily)?data.daily:[],max=Math.max(1,...days.map(d=>Number(d.visits)||0));
+ el('miaStatsTrend').innerHTML=days.slice().reverse().map(d=>{
+  const date=String(d.date).split('-').reverse().join('/'),n=Number(d.visits)||0;
+  return '<div class="mia-stats-day"><time datetime="'+esc(d.date)+'">'+esc(date)+'</time><meter min="0" max="'+max+'" value="'+n+'" aria-label="'+esc(date+': '+n+' visitas')+'"></meter><span>'+miaInteger.format(n)+'</span></div>';
+ }).join('');
+ renderMiaProductStats();el('miaStatsReport').hidden=false;
+}
+async function loadMiaStats(force=false){
+ if(!isAdmin||!sb)return;
+ const days=Number(el('miaStatsDays').value),request=++miaStatsRequest,status=el('miaStatsStatus');
+ if(!force&&miaStatsCache?.days===days&&Date.now()-miaStatsCache.at<60000){renderMiaStats(miaStatsCache.data);return}
+ status.textContent='Cargando estadísticas…';el('miaStatsReport').hidden=true;
+ try{
+  const {data,error}=await sb.rpc('mia_stats_dashboard_v1',{p_days:days});
+  if(request!==miaStatsRequest||!isAdmin)return;
+  if(error||!data)throw Error();
+  miaStatsCache={days,data,at:Date.now()};
+  renderMiaStats(data);
+ }catch{if(request===miaStatsRequest&&isAdmin)status.textContent='No se pudieron cargar. Tocá Actualizar para volver a intentar.'}
+}
+el('miaStatsDays').addEventListener('change',()=>loadMiaStats());
+el('miaStatsReload').addEventListener('click',()=>loadMiaStats(true));
+el('miaStatsOrder').addEventListener('change',renderMiaProductStats);
+document.addEventListener('click',event=>{if(event.target.closest('[onclick="logout()"]'))resetMiaStats();},true);
+
 const orderChatUrl='https://wa.me/'+WA;
 function prepareOrderHandoff(message){
  const url=orderChatUrl+'?text='+encodeURIComponent(message);
@@ -1237,6 +1371,7 @@ async function sendWhatsApp(){
   const footer=['Total estimado: '+total,notes?'Notas: '+notes:'','Quedo a la espera de confirmación de disponibilidad y precio.'].filter(Boolean);
   const full=[...header,...itemSummary,...grouped,...footer].join('\n');
   const compact=[...header,'Cantidad: '+qty+' pares en '+lineCount+' renglones (incluye docenas).',...footer].join('\n');
+  ids.forEach(id=>trackMiaSignal(3,id));flushMiaSignals();
   prepareOrderHandoff((orderChatUrl+'?text='+encodeURIComponent(full)).length<=ORDER_WHATSAPP_URL_BUDGET?full:compact);
  }catch{
   report('No se pudo crear el enlace del pedido. Tu carrito sigue guardado. Volvé a intentar.');
@@ -1520,7 +1655,7 @@ function openBuy(id){
  if(colors.includes(colorFilter))buyState.color=colorFilter;else if(colors.length===1)buyState.color=colors[0];
  const sizeFilter=el('catalogSize').value;
  const match=options.find(v=>v.color===buyState.color&&String(v.size)===sizeFilter);if(match)buyState.variant=String(match.id);
- drawBuyVariants();updateBuy();buyDialog.showModal();el('buyTitle').focus();
+ drawBuyVariants();updateBuy();buyDialog.showModal();el('buyTitle').focus();trackMiaSignal(1,p.id);
 }
 function drawBuyVariants(){
  const options=buyOptions(),colors=[...new Set(options.map(v=>v.color))];
@@ -1569,7 +1704,7 @@ el('buyForm').addEventListener('submit',event=>{
  const options=buyOptions();const v=dozen?{id:p.id+'-docena'}:options.length?options.find(v=>String(v.id)===buyState.variant&&v.color===buyState.color):{id:p.id+'-consultar',size:'A consultar',color:'A consultar'};
  if(!v){el('buyError').textContent='Elegí color y número para agregar este par.';(el(buyState.color?'buySizes':'buyColors').querySelector('button'))?.focus();return}
  const item=cart.find(x=>x.variant===v.id);if(item)item.qty+=n;else cart.push({product:p.id,variant:v.id,name:p.name,size:v.size,color:v.color,price:Number(p.price),qty:n});
- persistOrder();el('count').textContent='('+cartQty()+')';updateBar();buyDialog.close();
+ persistOrder();el('count').textContent='('+cartQty()+')';updateBar();buyDialog.close();trackMiaSignal(2,p.id);
  el('buyToast').textContent=(dozen?qty+(qty===1?' docena agregada':' docenas agregadas'):n+(n===1?' par agregado':' pares agregados'))+' a tu pedido';
  clearTimeout(buyToastTimer);buyToastTimer=setTimeout(()=>el('buyToast').textContent='',3200);
 });
