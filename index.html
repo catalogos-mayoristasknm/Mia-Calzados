@@ -655,7 +655,7 @@ async function catalogCompress(file){
 </section><section id="admin" class="admin-overlay hidden">
  <div class="admin-appbar"><div class="appbar-brand"><span class="mini-kicker">PANEL DE CONTROL</span><strong>Administrar catálogo online</strong></div><button type="button" class="admin-exit" onclick="cambiarSeccion('shop')">✕ Cerrar</button></div>
  <p id="adminNotice" class="admin-notice" role="status"></p>
-<div class="admin-brand"><img id="adminLogo" alt="Mia Calzados" width="54" height="54"><div><strong>Administración · Mia Calzados</strong><small>Gestión de modelos, talles, colores y precios</small></div></div><div id="login" class="panel"><h2>Ingresar a Mia Calzados</h2><label>Correo</label><input id="email" type="email"><label>Contraseña</label><input id="password" type="password"><p><button onclick="login()">Ingresar</button></p></div><div id="adminArea" class="hidden">
+<div class="admin-brand"><img id="adminLogo" alt="Mia Calzados" width="54" height="54"><div><strong>Administración · Mia Calzados</strong><small>Gestión de modelos, talles, colores y precios</small></div></div><div id="login" class="panel"><h2>Ingresar a Mia Calzados</h2><label>Correo</label><input id="email" type="email"><label>Contraseña</label><input id="password" type="password"><p><button type="button" id="adminLoginButton" onclick="login()">Ingresar</button></p></div><div id="adminArea" class="hidden">
  <div class="admin-navrow"><div class="side-brand"><img id="sideLogo" alt=""><strong>Mia Calzados</strong></div><button class="menu-switch" id="adminMenu" type="button" aria-expanded="false" aria-controls="adminSections" onclick="this.setAttribute('aria-expanded',this.parentElement.classList.toggle('expanded'))"><span id="menuSection">Productos</span><span>Menú ☰</span></button><div id="adminSections" class="admin-nav" role="tablist" aria-label="Secciones de administración">
   <button type="button" role="tab" data-admin-tab="productos" onclick="setAdminTab('productos')" class="active">Productos</button>
   <button type="button" role="tab" data-admin-tab="agregar" onclick="setAdminTab('agregar')">Agregar modelo</button>
@@ -771,19 +771,60 @@ function expandSavedSizes(rows){
   });
  });
 }
-async function load(){
+const catalogReuseMs=45_000;
+let catalogRun=null,catalogRevision=0,catalogLoadedAt=0,catalogLoadedScope=null,adminCatalogScope=null;
+async function catalogReadScope(){
+ if(adminCatalogScope!==null)return adminCatalogScope;
+ // It is only a cache partition key. getUser/signInWithPassword and server RLS authorize the account.
+ try{return (await sb.auth.getSession()).data?.session?.user?.id||null}catch{return null}
+}
+function activeAdminProducts(){
+ return isAdmin&&!el('admin').classList.contains('hidden')&&el('adminProducts').closest('[data-pane]')?.classList.contains('active');
+}
+function adminProductsReady(){return isAdmin&&catalogReady&&catalogLoadedScope===adminCatalogScope;}
+function drawOpenAdminProducts(){if(activeAdminProducts()&&adminProductsReady())renderAdmin();}
+async function load({reuse=false,scope=undefined}={}){
  if(!sb){msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}
+ // If a login or logout changed the catalog owner while waiting for getSession, discard the old read.
+ const scopeRevision=adminAccessRevision;
+ if(scope===undefined){
+  scope=await catalogReadScope();
+  if(scopeRevision!==adminAccessRevision)return load({reuse});
+ }
+ const inFlight=catalogRun;
+ if(inFlight&&inFlight.scope===scope){
+  if(reuse)return inFlight.promise;
+  // Mutating actions still get fresh data, but several writes share at most one follow-up refresh.
+  if(!inFlight.queued){
+   const after=()=>{
+    if(inFlight.revision!==catalogRevision)return;
+    return load({scope});
+   };
+   inFlight.queued=inFlight.promise.then(after,after);
+  }
+  return inFlight.queued;
+ }
+ if(reuse&&!inFlight&&catalogReady&&catalogLoadedScope===scope&&Date.now()-catalogLoadedAt<catalogReuseMs)return;
+ const run={scope,revision:++catalogRevision,promise:null,queued:null};
+ catalogRun=run;
+ run.promise=loadCatalogData(run);
+ const done=()=>{if(catalogRun===run)catalogRun=null;};
+ void run.promise.then(done,done);
+ return run.promise;
+}
+async function loadCatalogData(run){
  const early=!catalogReady, status=el('catalogOptionsStatus');
  if(early){status.textContent='Cargando talles y colores…';status.hidden=false}
  const variantRequest=loadAllVariants();
  const p=await sb.from('mia_products').select('*').order('sort_order');
- if(!p.error&&early){
+ if(run.revision===catalogRevision&&!p.error&&early){
   products=p.data||[];
   renderProducts(entryModel);
   entryModel=null;
   showPackingOrder();
  }
  const v=await variantRequest;
+ if(run.revision!==catalogRevision)return;
  if(p.error||v.error){
   msg('Error al cargar: '+(p.error||v.error).message);
   if(early){
@@ -805,9 +846,11 @@ async function load(){
  }
  status.hidden=true;
  el('catalogSize').disabled=el('catalogColor').disabled=false;
+ catalogLoadedAt=Date.now();
+ catalogLoadedScope=run.scope;
  renderProducts(null,early&&!el('search').value.trim());
  restoreOrder();
- if(isAdmin)renderAdmin();
+ if(adminCatalogScope===run.scope)drawOpenAdminProducts();
  if(pendingBuy!==null){
   const id=pendingBuy;pendingBuy=null;
   if(!el('shop').classList.contains('hidden')&&!el('packingOrder').open)openBuy(id);
@@ -1244,7 +1287,81 @@ async function sendWhatsApp(){
   button.disabled=false;button.textContent='Enviar consulta por WhatsApp';
  }
 }
-async function refreshAdmin(){if(!sb){el('login').classList.remove('hidden');el('adminArea').classList.add('hidden');msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}let {data:{user}}=await sb.auth.getUser();isAdmin=false;if(user){let r=await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!r.data}el('login').classList.toggle('hidden',isAdmin);el('adminArea').classList.toggle('hidden',!isAdmin);if(isAdmin){await load();renderAdmin()}}async function login(){if(!sb)return msg('Supabase no está disponible. Recargá la página.');let {error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error)return msg('No se pudo ingresar: '+error.message);el('password').value='';await refreshAdmin();if(!isAdmin)msg('Tu cuenta existe, pero no está habilitada en mia_admins')}async function logout(){if(!sb)return;await sb.auth.signOut();isAdmin=false;await refreshAdmin();msg('Sesión cerrada')}function clearForm(){for(const id of ['pid','pname','pprice','pprice3','pdozen','pdesc','pimage'])el(id).value='';el('pcategory').value='Calzados';el('paudience').value='Todos';el('pactive').checked=true;el('formTitle').textContent='Nuevo producto'}async function saveProduct(){
+let adminAccessRequest=null,adminAccessRevision=0;
+function showAdminAccess(userId){
+ adminCatalogScope=userId;
+ isAdmin=userId!==null;
+ el('login').classList.toggle('hidden',isAdmin);
+ el('adminArea').classList.toggle('hidden',!isAdmin);
+}
+function refreshAdmin(verifiedUser=undefined){
+ if(!sb){
+  showAdminAccess(null);
+  msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');
+  return Promise.resolve(false);
+ }
+ if(verifiedUser===undefined&&adminAccessRequest)return adminAccessRequest;
+ const revision=++adminAccessRevision;
+ const task=(async()=>{
+  try{
+   let user=verifiedUser;
+   if(user===undefined){
+    const {data,error}=await sb.auth.getUser();
+    if(error&&error.name!=='AuthSessionMissingError'&&error.code!=='session_not_found')throw error;
+    user=data?.user;
+   }
+   if(revision!==adminAccessRevision)return false;
+   const membership=user?await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle():null;
+   if(revision!==adminAccessRevision)return false;
+   if(membership?.error)throw membership.error;
+   if(!membership?.data){
+    showAdminAccess(null);
+    if(verifiedUser)msg('Tu cuenta existe, pero todavía no tiene acceso de administración.');
+    return false;
+   }
+   showAdminAccess(user.id);
+   if(catalogReady&&catalogLoadedScope===user.id)drawOpenAdminProducts();
+   else if(activeAdminProducts())el('adminProducts').textContent='Cargando productos…';
+   void load({reuse:true,scope:user.id}).catch(()=>{if(isAdmin)msg('No se pudieron cargar los productos. Probá actualizarlos desde Ajustes.');});
+   return true;
+  }catch{
+   if(revision===adminAccessRevision){showAdminAccess(null);msg('No se pudo verificar el acceso al administrador. Volvé a intentar.');}
+   return false;
+  }
+ })();
+ adminAccessRequest=task;
+ void task.then(()=>{if(adminAccessRequest===task)adminAccessRequest=null;});
+ return task;
+}
+async function login(){
+ if(!sb)return msg('Supabase no está disponible. Recargá la página.');
+ const button=el('adminLoginButton');
+ if(button.disabled)return;
+ button.disabled=true;button.textContent='Ingresando…';
+ try{
+  const {data,error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
+  if(error||!data?.user)return msg('No se pudo ingresar. Revisá el correo y la contraseña e intentá de nuevo.');
+  el('password').value='';
+  el('adminNotice').textContent='';
+  await refreshAdmin(data.user);
+ }catch{msg('No se pudo conectar para ingresar. Volvé a intentar.');}
+ finally{button.disabled=false;button.textContent='Ingresar';}
+}
+async function logout(){
+ if(!sb)return;
+ ++adminAccessRevision;
+ adminAccessRequest=null;
+ showAdminAccess(null);
+ el('adminProducts').replaceChildren();
+ try{
+  const {error}=await sb.auth.signOut();
+  if(error)throw error;
+  // Drop any privileged in-flight response rather than allowing it to replace public data.
+  void load({reuse:true,scope:null}).catch(()=>{});
+  msg('Sesión cerrada');
+ }catch{msg('No se pudo cerrar la sesión. Volvé a intentar.');}
+}
+function clearForm(){for(const id of ['pid','pname','pprice','pprice3','pdozen','pdesc','pimage'])el(id).value='';el('pcategory').value='Calzados';el('paudience').value='Todos';el('pactive').checked=true;el('formTitle').textContent='Nuevo producto'}async function saveProduct(){
  if(!isAdmin)return;
  const name=el('pname').value.trim(),price=Number(el('pprice').value),raw3=el('pprice3').value.trim(),price3=raw3===''?null:Number(raw3);
  if(!name||!Number.isFinite(price)||price<=0)return msg('Completá nombre y precio por unidad válido');
