@@ -237,6 +237,20 @@ main.wrap { padding-top:0; }
 .dozen-button{min-height:44px;width:100%;background:#70123b;color:#fff;font-weight:700}.variant-search{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:12px 0}.variant-search label{flex:1;margin:0;min-width:88px;max-width:170px}.variant-search select{display:block;width:100%;margin-top:3px;min-height:44px;color:#41172d}.variant-search button,.qty-adjust button{min-height:44px}.qty-adjust{display:flex;align-items:center;gap:6px;margin-top:5px}.qty-adjust button{min-width:44px;background:#f3e5ea;color:#621738;font-weight:700}.qty-adjust output{min-width:22px;text-align:center}.cart-drawer>*{flex-shrink:0}.share-model{border:0;background:transparent;color:#831546;font-weight:650;min-height:44px;margin-top:4px}.share-model:hover{text-decoration:underline}.card[tabindex="-1"]:focus{outline:none}#sharedCard{scroll-margin:12px;outline:2px solid #ae3262}#shareDialog{width:min(430px,94vw);border:0;border-radius:16px;background:#fffaf5;padding:20px}#shareDialog::backdrop{background:#25121db0}#shareText{width:100%;font:16px/1.45 system-ui}#shareTitle{font-family:Georgia,serif}#photoActions{margin:12px 0}#getPhoto{display:inline-block;padding:10px;color:#852149}#photoStatus{font-size:14px}
 #resumeOrder:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0;padding:16px;background:#fff6f9;border:1px solid #ebcad8;border-radius:14px;color:#49182e}
 #resumeOrder strong{font:600 20px Georgia,serif}
+
+#admin .editor-fieldset{border:1px solid #f0dfe8;border-radius:14px;padding:14px;min-width:0;margin:0 0 14px}
+#admin .editor-fieldset legend{font-weight:700;color:#702141;padding:0 6px}
+#admin .editor-photo-area{display:flex;gap:12px;align-items:start}
+#admin .editor-photo-area>div{min-width:0;flex:1}
+#admin .editor-photo-preview{flex:none;width:116px;height:116px;object-fit:contain;border-radius:10px;background:#fff2f7}
+#admin .editor-checks{display:flex;gap:14px;flex-wrap:wrap}
+#admin .editor-checks label,#admin .editor-option-state{display:flex;align-items:center;gap:6px}
+#admin .editor-option-row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #f2e4ea}
+#admin .editor-option-row button{min-height:40px}
+#admin .editor-option-state input{margin:0}
+#admin .editor-option-list{max-height:290px;overflow:auto;overscroll-behavior:contain;padding:0 6px}
+#admin .editor-status{min-height:1.5em;color:#741440}
+@media(max-width:550px){#admin .editor-photo-area{flex-direction:column}#admin .editor-photo-area>div{width:100%}#admin .editor-photo-preview{width:96px;height:96px}#admin .editor-option-list{max-height:245px}}
 .model-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.sold-out{font-weight:700;color:#782936}#resumeText{margin:5px 0 0}#resumeOrder button{min-height:44px}</style><script>
 // La navegación funciona independientemente de la conexión con Supabase.
 function cambiarSeccion(id){
@@ -285,6 +299,7 @@ function setAdminTab(tab){
  menu.setAttribute('aria-expanded','false');
  document.getElementById('menuSection').textContent=document.querySelector('[data-admin-tab].active').textContent;
  if(tab==='productos'&&typeof renderAdmin==='function')renderAdmin();
+ if(tab==='estadisticas'&&typeof loadMiaStats==='function')loadMiaStats();
 }
 function openProductPhoto(productId){
  const p=typeof products!=='undefined'?products.find(p=>p.id===productId):null;
@@ -317,6 +332,19 @@ document.addEventListener('keydown',event=>{
 #admin .menu-switch{display:none}
 #admin .admin-sectionheading{margin:0 0 16px}
 #admin .admin-pane{min-width:0}
+.mia-stats-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mia-stats-controls h3{flex:1 0 100%;margin-bottom:0}
+.mia-stats-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.mia-stats-card{padding:12px;background:#fff5f9;border:1px solid #edd9e3;border-radius:10px}
+.mia-stats-card strong{display:block;font-size:1.4rem;color:#8a214c}
+.mia-stats-trend{display:grid;gap:6px;max-height:370px;overflow:auto;padding-bottom:8px}
+.mia-stats-day{display:grid;grid-template-columns:82px 1fr 42px;align-items:center;gap:8px;font-size:.84rem}
+.mia-stats-day meter{width:100%}
+.mia-stats-table{overflow:auto}.mia-stats-table table{width:100%;min-width:530px;border-collapse:collapse;text-align:left}
+.mia-stats-table th,.mia-stats-table td{padding:8px;border-bottom:1px solid #ebdce3}
+@media(max-width:600px){#miaSiteFooter{padding-bottom:84px}}
+#miaAnalyticsPrivacy{font:inherit;font-size:.8rem;background:transparent;color:inherit;text-decoration:underline;border:0;padding:4px 10px}
+
 #admin .admin-pane>.panel{border-color:#dedbe3;box-shadow:0 3px 12px #26203208}
 #admin .model-item{padding:14px 0;border-top:1px solid #e4dfe6}
 #admin .model-line{display:flex;align-items:center;gap:12px}
@@ -655,17 +683,49 @@ async function catalogCompress(file){
 </section><section id="admin" class="admin-overlay hidden">
  <div class="admin-appbar"><div class="appbar-brand"><span class="mini-kicker">PANEL DE CONTROL</span><strong>Administrar catálogo online</strong></div><button type="button" class="admin-exit" onclick="cambiarSeccion('shop')">✕ Cerrar</button></div>
  <p id="adminNotice" class="admin-notice" role="status"></p>
-<div class="admin-brand"><img id="adminLogo" alt="Mia Calzados" width="54" height="54"><div><strong>Administración · Mia Calzados</strong><small>Gestión de modelos, talles, colores y precios</small></div></div><div id="login" class="panel"><h2>Ingresar a Mia Calzados</h2><label>Correo</label><input id="email" type="email"><label>Contraseña</label><input id="password" type="password"><p><button onclick="login()">Ingresar</button></p></div><div id="adminArea" class="hidden">
+<div class="admin-brand"><img id="adminLogo" alt="Mia Calzados" width="54" height="54"><div><strong>Administración · Mia Calzados</strong><small>Gestión de modelos, talles, colores y precios</small></div></div><div id="login" class="panel"><h2>Ingresar a Mia Calzados</h2><label>Correo</label><input id="email" type="email"><label>Contraseña</label><input id="password" type="password"><p><button type="button" id="adminLoginButton" onclick="login()">Ingresar</button></p></div><div id="adminArea" class="hidden">
  <div class="admin-navrow"><div class="side-brand"><img id="sideLogo" alt=""><strong>Mia Calzados</strong></div><button class="menu-switch" id="adminMenu" type="button" aria-expanded="false" aria-controls="adminSections" onclick="this.setAttribute('aria-expanded',this.parentElement.classList.toggle('expanded'))"><span id="menuSection">Productos</span><span>Menú ☰</span></button><div id="adminSections" class="admin-nav" role="tablist" aria-label="Secciones de administración">
   <button type="button" role="tab" data-admin-tab="productos" onclick="setAdminTab('productos')" class="active">Productos</button>
   <button type="button" role="tab" data-admin-tab="agregar" onclick="setAdminTab('agregar')">Agregar modelo</button>
   <button type="button" role="tab" data-admin-tab="rapida" onclick="setAdminTab('rapida')">Carga rápida</button>
   <button type="button" role="tab" data-admin-tab="pedidos" onclick="setAdminTab('pedidos')">Pedidos</button>
+  <button type="button" role="tab" data-admin-tab="estadisticas" aria-selected="false" onclick="setAdminTab('estadisticas')">Estadísticas</button>
   <button type="button" role="tab" data-admin-tab="ajustes" onclick="setAdminTab('ajustes')">Ajustes</button>
  </div></div>
- <div class="admin-pane active" data-pane="productos"><div class="admin-sectionheading"><div><span class="eyebrow">TU CATÁLOGO</span><h2>Productos guardados</h2></div><button type="button" onclick="setAdminTab('agregar')">＋ Nuevo producto</button></div>
+ <div class="admin-pane active" data-pane="productos"><div class="admin-sectionheading"><div><span class="eyebrow">TU CATÁLOGO</span><h2>Productos guardados</h2></div><button type="button" onclick="newProductDraft()">＋ Nuevo producto</button></div>
  <div class="panel"><input id="adminSearch" class="admin-search" type="search" placeholder="🔎 Buscar un producto…" oninput="renderAdmin()"><div id="adminProducts"></div></div></div>
- <div class="admin-pane" data-pane="agregar"><div class="admin-sectionheading"><div><span class="eyebrow">GESTIÓN DE PRODUCTOS</span><h2>Agregar o editar</h2></div></div><div class="panel"><h3 id="formTitle">Nuevo producto</h3><input type="hidden" id="pid"><label>Nombre del modelo</label><input id="pname" style="width:100%" placeholder="Ej.: Zapatilla urbana"><div class="line"><div><label>Precio por unidad (ARS)</label><input id="pprice" type="number" min="0" step="0.01" style="width:100%" required></div><div><label>Precio mayorista por par desde 3 surtidos (ARS)</label><input id="pprice3" type="number" min="0" step="0.01" style="width:100%" placeholder="Opcional"></div><div><label for="pdozen">Precio total por docena del modelo ($)</label><input id="pdozen" type="number" min="0.01" step="0.01" placeholder="Opcional"></div><div><label>Público</label><select id="paudience" style="width:100%"><option>Todos</option><option>Dama</option><option>Caballero</option><option>Niños</option></select></div></div><label>Categoría</label><input id="pcategory" value="Calzados" style="width:100%"><label>Descripción</label><textarea id="pdesc" style="width:100%"></textarea><label>URL pública de imagen (https://...)</label><input id="pimage" style="width:100%"><label><input type="checkbox" id="pactive" checked> Visible en el catálogo</label><p><button onclick="saveProduct()">Guardar producto</button> <button class="light" onclick="clearForm()">Limpiar</button></p></div></div>
+ <div class="admin-pane" data-pane="agregar">
+ <div class="admin-sectionheading"><div><span class="eyebrow">GESTIÓN DE PRODUCTOS</span><h2>Agregar o editar</h2></div></div>
+ <div class="panel"><h3 id="formTitle">Nuevo producto</h3><form id="productEditor" novalidate><input type="hidden" id="pid">
+ <fieldset id="editorControls" style="border:0;padding:0;margin:0;min-width:0">
+ <fieldset class="editor-fieldset"><legend>Datos y precios</legend>
+ <label for="pname">Nombre del modelo</label><input id="pname" style="width:100%" maxlength="240" required>
+ <div class="line"><div><label for="pprice">Precio por par (ARS)</label><input id="pprice" type="number" min="0.01" step="0.01" required></div>
+ <div><label for="pprice3">Precio mayorista desde 3 pares surtidos</label><input id="pprice3" type="number" min="0.01" step="0.01" placeholder="Opcional"></div>
+ <div><label for="pdozen">Precio total por docena surtida</label><input id="pdozen" type="number" min="0.01" step="0.01" placeholder="Opcional"></div></div>
+ <div class="line"><div><label for="pcategory">Categoría</label><input id="pcategory" value="Calzados" maxlength="120"></div>
+ <div><label for="paudience">Público</label><select id="paudience"><option>Todos</option><option>Dama</option><option>Caballero</option><option>Niños</option></select></div></div>
+ <label for="pdesc">Descripción</label><textarea id="pdesc" rows="3" style="width:100%" maxlength="5000"></textarea>
+ <div class="editor-checks"><label><input type="checkbox" id="pactive" checked> Visible en el catálogo</label>
+ <label><input type="checkbox" id="psoldout"> Todo el modelo agotado</label></div>
+ </fieldset>
+ <fieldset class="editor-fieldset"><legend>Foto del producto</legend>
+ <div class="editor-photo-area"><img id="editorPhotoPreview" class="editor-photo-preview" alt="Vista previa del producto" hidden>
+ <div><label for="editorPhotoFile">Subir o reemplazar foto</label><input id="editorPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+ <label for="pimage">O pegar el enlace público de la foto</label><input id="pimage" style="width:100%" maxlength="4096" placeholder="https://...">
+ <button type="button" class="light" id="editorRemovePhoto">Quitar foto</button>
+ <p class="muted">La foto anterior deja de verse en este modelo cuando guardás. No se borra del archivo.</p></div></div>
+ </fieldset>
+ <fieldset class="editor-fieldset"><legend>Calces y colores</legend>
+ <p class="muted">Marcá qué combinaciones están disponibles. Podés volver a activar las que desmarques, sin cargar cantidades. La docena surtida se configura con su precio y no elige calce ni color.</p>
+ <div class="line"><div><label for="editorSizes">Calce o lista de calces</label><input id="editorSizes" placeholder="Ej.: 36, 38 o 36 al 41" maxlength="300" autocomplete="off"></div>
+ <div><label for="editorColor">Color</label><input id="editorColor" placeholder="Ej.: Negro" maxlength="120" autocomplete="off"></div>
+ <button type="button" class="light" id="editorAddVariant">Agregar combinación</button></div>
+ <button type="button" class="light" id="editorCancelVariant" hidden>Cancelar cambio de combinación</button>
+ <p id="editorVariantHint" class="muted" role="status"></p><div id="editorVariantList" class="editor-option-list"></div>
+ </fieldset>
+ <p><button id="editorSaveProduct" type="submit">Guardar producto</button> <button class="light" type="button" onclick="newProductDraft()">Nuevo producto</button></p>
+ </fieldset><p id="editorStatus" class="editor-status" role="status"></p></form></div></div>
  <div class="admin-pane" data-pane="rapida"><div class="admin-sectionheading"><div><span class="eyebrow">DESDE WHATSAPP</span><h2>Carga rápida</h2></div></div><div class="panel quickbox" id="quickContainer">
 <div class="quickhead"><div><h3>⚡ Carga rápida desde WhatsApp</h3><p class="quick-hint">Pegá mensajes de ingresos o importá un chat .txt. Después revisá cada calzado, sus talles, colores y fotos antes de guardar.</p></div><button type="button" onclick="toggleQuickImport()" id="quickToggle">Abrir carga rápida</button></div>
 <div id="quickBody" class="hidden">
@@ -685,6 +745,21 @@ async function catalogCompress(file){
 </div></div>
 </div>
  <div class="admin-pane" data-pane="pedidos"><div class="panel"><h2>🧾 Pedidos y consultas</h2><p>Actualmente los clientes envían sus pedidos a WhatsApp de Mia Calzados. Las conversaciones no se registran automáticamente como pedidos en este panel.</p><p>Podés revisarlos directamente desde el WhatsApp del negocio.</p><a class="action-link" href="https://wa.me/543704417734" target="_blank" rel="noopener">Abrir WhatsApp de Mia</a></div></div>
+ <div class="admin-pane" data-pane="estadisticas">
+  <div class="admin-sectionheading"><div><span class="eyebrow">ACTIVIDAD DEL CATÁLOGO</span><h2>Estadísticas</h2></div></div>
+  <div class="panel mia-stats">
+   <div class="mia-stats-controls"><label for="miaStatsDays">Período</label><select id="miaStatsDays"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select><button type="button" class="light" id="miaStatsReload">Actualizar</button></div>
+   <p class="muted">Desde la activación. Cada navegador cuenta una vez como visitante en el período y como máximo una visita por día. Horario de Formosa.</p>
+   <p id="miaStatsStatus" role="status" aria-live="polite"></p>
+   <div id="miaStatsReport" hidden>
+    <div id="miaStatsCards" class="mia-stats-cards"></div>
+    <h3>Visitas por día</h3><div id="miaStatsTrend" class="mia-stats-trend"></div>
+    <div class="mia-stats-controls"><h3>Interacción por producto</h3><label for="miaStatsOrder">Ordenar por</label><select id="miaStatsOrder"><option value="interested">Visitantes interesados</option><option value="opens">Aperturas de ficha</option><option value="cart">Agregados al pedido</option><option value="inquiries">Consultas preparadas</option></select></div>
+    <p class="muted">Una interacción de cada tipo por navegador, producto y día. Preparar una consulta no confirma que se haya enviado o que haya habido una venta.</p>
+    <div id="miaStatsProducts"></div>
+   </div>
+  </div>
+ </div>
  <div class="admin-pane" data-pane="ajustes"><div class="panel"><h2>⚙ Ajustes</h2><p><strong>Negocio:</strong> Mayorista Mia Calzados</p><p><strong>Pedidos:</strong> WhatsApp +54 370 441-7734</p><p><strong>Precios:</strong> por par, desde 3 pares y por docena surtida según el modelo</p><p><strong>Stock:</strong> no se controla por cantidad; los talles y colores se consultan</p><div class="settings-actions"><button type="button" onclick="load().then(()=>msg('Catálogo actualizado'))">Actualizar productos</button><button type="button" class="light" onclick="logout()">Cerrar sesión</button></div></div></div>
  </div></section></main><dialog id="packingOrder" aria-labelledby="packingTitle"><div class="packing-head"><h2 id="packingTitle">Detalle del pedido</h2><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></div><div id="packingRows"></div></dialog><dialog id="longOrder" aria-labelledby="longOrderTitle">
  <div class="packing-head"><h2 id="longOrderTitle">Enviar pedido largo</h2><button type="button" onclick="this.closest('dialog').close()">Volver</button></div>
@@ -692,7 +767,7 @@ async function catalogCompress(file){
  <div class="long-order-actions"><button type="button" id="copyLongOrder">Copiar pedido</button> <a id="openLongOrder" class="action-link" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
  <p id="longOrderStatus" role="status"></p>
  <label for="longOrderText">Pedido completo</label><textarea id="longOrderText" rows="6" readonly></textarea>
- </dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer>Mayorista Mia Calzados · Consultas: +54 370 441-7734</footer><script>
+ </dialog><div id="photoModal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-label="Foto del producto" onclick="closeProductPhoto()"><button type="button" class="photo-modal-close" aria-label="Cerrar" onclick="closeProductPhoto()">×</button><img id="photoModalImg" alt="Foto ampliada del producto"></div><footer id="miaSiteFooter">Mayorista Mia Calzados · Consultas: +54 370 441-7734 <button type="button" id="miaAnalyticsPrivacy" class="light" aria-pressed="false">Desactivar estadísticas anónimas</button></footer><script>
 const SUPABASE_URL='https://keirzwfqlineridpubhn.supabase.co',KEY='sb_publishable_kP_Zy42IeRWvoIdRo9oqPw_pVZhMn4Z',WA='543704417734';let sb=null;
 let products=[],variants=[],cart=[],isAdmin=false;const el=id=>document.getElementById(id),peso=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}),fmt=n=>peso.format(n||0),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function msg(s){if(el('catalogLoad'))el('catalogLoad').remove();el('notice').textContent=s;const n=el('adminNotice');if(n)n.textContent=s}function show(id){cambiarSeccion(id)}let entryModel=new URLSearchParams(location.search).get('modelo');
 function clearSharedHighlight(){
@@ -719,7 +794,7 @@ function finishSharedVisit(id,card){
   },2200);
  });
 }
-let variantsByProduct=new Map(), catalogSearchTimer, pendingBuy=null;
+let variantsByProduct=new Map(), allVariantsByProduct=new Map(), catalogSearchTimer, pendingBuy=null;
 let photoObserver;
 function watchCatalogPhotos(grid){
  if(!photoObserver && 'IntersectionObserver' in window){
@@ -741,13 +816,15 @@ function scheduleCatalogSearch(){
  clearTimeout(catalogSearchTimer);
  catalogSearchTimer=setTimeout(()=>renderProducts(),130);
 }
-async function loadAllVariants(){
+async function loadAllVariants(modelIds=null){
  const rows=[];
- const pageSize=500, parallelPages=4;
+ const pageSize=500, parallelPages=modelIds?1:4;
  for(let base=0;;base+=pageSize*parallelPages){
   const pages=await Promise.all(Array.from({length:parallelPages},(_,i)=>{
    const offset=base+i*pageSize;
-   return sb.from('mia_variants').select('id,product_id,size,color').order('id').range(offset,offset+pageSize-1);
+   let request=sb.from('mia_variants').select('id,product_id,size,color,available');
+   if(modelIds)request=request.in('product_id',modelIds);
+   return request.order('id').range(offset,offset+pageSize-1);
   }));
   for(const page of pages){
    if(page.error)return page;
@@ -771,19 +848,61 @@ function expandSavedSizes(rows){
   });
  });
 }
-async function load(){
+const catalogReuseMs=45_000;
+let catalogRun=null,catalogRevision=0,catalogLoadedAt=0,catalogLoadedScope=null,adminCatalogScope=null;
+async function catalogReadScope(){
+ if(adminCatalogScope!==null)return adminCatalogScope;
+ // It is only a cache partition key. getUser/signInWithPassword and server RLS authorize the account.
+ try{return (await sb.auth.getSession()).data?.session?.user?.id||null}catch{return null}
+}
+function activeAdminProducts(){
+ return isAdmin&&!el('admin').classList.contains('hidden')&&el('adminProducts').closest('[data-pane]')?.classList.contains('active');
+}
+function adminProductsReady(){return isAdmin&&catalogReady&&catalogLoadedScope===adminCatalogScope;}
+function drawOpenAdminProducts(){if(activeAdminProducts()&&adminProductsReady())renderAdmin();}
+async function load({reuse=false,scope=undefined}={}){
  if(!sb){msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}
+ // If a login or logout changed the catalog owner while waiting for getSession, discard the old read.
+ const scopeRevision=adminAccessRevision;
+ if(scope===undefined){
+  scope=await catalogReadScope();
+  if(scopeRevision!==adminAccessRevision)return load({reuse});
+ }
+ const inFlight=catalogRun;
+ if(inFlight&&inFlight.scope===scope){
+  if(reuse)return inFlight.promise;
+  // Mutating actions still get fresh data, but several writes share at most one follow-up refresh.
+  if(!inFlight.queued){
+   const after=()=>{
+    if(inFlight.revision!==catalogRevision)return;
+    return load({scope});
+   };
+   inFlight.queued=inFlight.promise.then(after,after);
+  }
+  return inFlight.queued;
+ }
+ if(reuse&&!inFlight&&catalogReady&&catalogLoadedScope===scope&&Date.now()-catalogLoadedAt<catalogReuseMs)return;
+ const run={scope,revision:++catalogRevision,promise:null,queued:null};
+ catalogRun=run;
+ run.promise=loadCatalogData(run);
+ const done=()=>{if(catalogRun===run)catalogRun=null;};
+ void run.promise.then(done,done);
+ return run.promise;
+}
+async function loadCatalogData(run){
  const early=!catalogReady, status=el('catalogOptionsStatus');
  if(early){status.textContent='Cargando talles y colores…';status.hidden=false}
  const variantRequest=loadAllVariants();
  const p=await sb.from('mia_products').select('*').order('sort_order');
- if(!p.error&&early){
+ if(run.revision===catalogRevision&&!p.error&&early){
   products=p.data||[];
   renderProducts(entryModel);
+  trackMiaSignal(0);
   entryModel=null;
   showPackingOrder();
  }
  const v=await variantRequest;
+ if(run.revision!==catalogRevision)return;
  if(p.error||v.error){
   msg('Error al cargar: '+(p.error||v.error).message);
   if(early){
@@ -798,27 +917,45 @@ async function load(){
  }
  products=p.data||[];
  variants=v.data||[];
- variantsByProduct=new Map();
- for(const option of variants){
-  if(!variantsByProduct.has(option.product_id))variantsByProduct.set(option.product_id,[]);
-  variantsByProduct.get(option.product_id).push(option);
- }
+ allVariantsByProduct=groupCatalogVariants(variants);
+ variantsByProduct=groupCatalogVariants(variants.filter(isVariantAvailable));
  status.hidden=true;
  el('catalogSize').disabled=el('catalogColor').disabled=false;
+ catalogLoadedAt=Date.now();
+ catalogLoadedScope=run.scope;
  renderProducts(null,early&&!el('search').value.trim());
  restoreOrder();
- if(isAdmin)renderAdmin();
+ if(adminCatalogScope===run.scope)drawOpenAdminProducts();
  if(pendingBuy!==null){
   const id=pendingBuy;pendingBuy=null;
   if(!el('shop').classList.contains('hidden')&&!el('packingOrder').open)openBuy(id);
  }
+}
+function isVariantAvailable(option){return option.available!==false;}
+function groupCatalogVariants(options){
+ const grouped=new Map();
+ for(const option of options){
+  const id=String(option.product_id);
+  if(!grouped.has(id))grouped.set(id,[]);
+  grouped.get(id).push(option);
+ }
+ return grouped;
+}
+function pairOptionForOrder(item,options){
+ const available=options.filter(isVariantAvailable);
+ if(!options.length)return item.variant===item.product+'-consultar'?{id:item.variant,size:'A consultar',color:'A consultar'}:null;
+ const exact=available.find(v=>String(v.id)===String(item.variant));
+ if(exact)return exact;
+ // Una opción proveniente de un rango puede pasar a tener un ID propio.
+ return typeof item.size==='string'&&typeof item.color==='string'?
+  available.find(v=>String(v.size)===item.size&&String(v.color)===item.color)||null:null;
 }
 function renderProducts(sharedId=null,keepCards=false){
  let q=el('search').value.toLowerCase().trim(),a=el('audience').value;
  const byProduct=variantsByProduct;
  let found=products.filter(p=>p.active&&(!a||p.audience===a||p.audience==='Todos')&&(!q||catalogMatches([p.name,p.description,p.category,...(byProduct.get(p.id)||[]).flatMap(v=>[v.size,v.color])].join(' '),q)));
  const activeIds=new Set(found.map(p=>p.id));
- const eligible=variants.filter(v=>activeIds.has(v.product_id));
+ const eligible=variants.filter(v=>isVariantAvailable(v)&&activeIds.has(v.product_id));
  function fillFilter(id,values){
   const select=el(id),previous=select.value;
   const choices=[...new Set(values.filter(v=>v&&v.toLowerCase()!=='a consultar'))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
@@ -890,6 +1027,7 @@ productGrid.addEventListener('click',event=>{
   persistOrder();
   el('count').textContent='('+cartQty()+')';
   updateBar();
+  trackMiaSignal(2,product.id);
   button.closest('article').querySelector('.choice-note').textContent='Docena agregada. '+assortedLabel(row?.qty||12)+' en tu pedido.';
   return;
  }
@@ -907,7 +1045,7 @@ async function shareModel(id){
  const p=products.find(p=>String(p.id)===id && p.active);
  if(!p)return;
  const url=modelLink(id);
- const sizes=[...new Set(variants.filter(v=>v.product_id===p.id && v.size && v.size!=='A consultar').map(v=>String(v.size)))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+ const sizes=[...new Set(variants.filter(v=>isVariantAvailable(v)&&v.product_id===p.id && v.size && v.size!=='A consultar').map(v=>String(v.size)))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
  const consecutive=sizes.length>2 && sizes.every((s,i)=>/^\d+$/.test(s) && (!i || Number(s)===Number(sizes[i-1])+1));
  const range=consecutive?sizes[0]+' al '+sizes.at(-1):sizes.join(', ');
  const text=[p.name+(range?' · Números '+range:''),fmt(p.price)+' el par'+(Number(p.price_from_3)>0?' · '+fmt(p.price_from_3)+' el par desde 3 pares surtidos':'')+(Number(p.price_dozen)>0?' · '+fmt(p.price_dozen)+' la docena del mismo modelo':''),p.sold_out?'Modelo agotado':'Elegí tu número y armá tu pedido 👇'].join('\n');
@@ -978,7 +1116,7 @@ productGrid.addEventListener('change',event=>{
  if(field.name!=='color')return;
  const form=field.form;
  const number=form.elements.number;
- const matches=variants.filter(v=>String(v.product_id)===form.dataset.product && v.color===field.value);
+ const matches=variants.filter(v=>isVariantAvailable(v)&&String(v.product_id)===form.dataset.product && v.color===field.value);
  matches.sort((a,b)=>String(a.size).localeCompare(String(b.size),'es',{numeric:true}));
  number.replaceChildren(new Option('Elegí número',''),...matches.map(v=>new Option(v.size,v.id)));
  number.disabled=!matches.length;
@@ -991,7 +1129,8 @@ productGrid.addEventListener('submit',event=>{
  const form=event.target;
  const p=products.find(p=>String(p.id)===form.dataset.product);
  if(!p?.active || p.sold_out)return;
- const options=variants.filter(v=>v.product_id===p.id);
+ const options=variantsByProduct.get(String(p.id))||[];
+ if(!options.length&&(allVariantsByProduct.get(String(p.id))||[]).length)return;
  const v=options.length ? options.find(v=>String(v.id)===form.elements.number?.value && v.color===form.elements.color?.value) : {id:p.id+'-consultar',size:'A consultar',color:'A consultar'};
  const n=form.elements.qty.valueAsNumber;
  if(!v||!Number.isSafeInteger(n)||n<1)return;
@@ -1019,7 +1158,7 @@ function persistOrder(){
  el('resumeOrder').hidden=true;
  try{
   if(cart.length){
-   const rows=cart.map(({product,variant,qty})=>({product,variant,qty}));
+   const rows=cart.map(({product,variant,qty,size,color})=>({product,variant,qty,size,color}));
    localStorage.setItem(orderKey,JSON.stringify(rows));
   }else localStorage.removeItem(orderKey);
  }catch{} // El pedido sigue disponible en memoria si el navegador bloquea el guardado.
@@ -1045,10 +1184,8 @@ function restoreOrder(){
    if(Number(p.price_dozen)>0 && row.qty%12===0)restored.push({product:p.id,variant:row.variant,qty:row.qty,name:p.name,price:Number(p.price)});
    continue;
   }
-  const options=variants.filter(v=>v.product_id===p.id);
-  const v=options.length?options.find(v=>v.id===row.variant):
-   row.variant===p.id+'-consultar'?{id:row.variant,size:'A consultar',color:'A consultar'}:null;
-  if(v)restored.push({product:p.id,variant:v.id,name:p.name,price:Number(p.price),color:v.color,size:v.size,qty:row.qty});
+  const v=pairOptionForOrder(row,allVariantsByProduct.get(String(p.id))||[]);
+   if(v)restored.push({product:p.id,variant:v.id,name:p.name,price:Number(p.price),color:v.color,size:v.size,qty:row.qty});
  }
  cart=restored;
  el('count').textContent='('+cartQty()+')';
@@ -1120,6 +1257,107 @@ async function saveOrderLink(items){
  url.search='';url.hash='orden='+data;
  return url.href;
 }
+const miaStatsOptout='mia.analytics.optout.v1',miaStatsBrowser='mia.analytics.browser.v1';
+let miaAnalyticsID=null,miaSignalTimer=null,miaSignals=new Map(),miaSentSignals=new Set();
+const miaPreviewStats=[...['#orden=','#pedido=']].some(prefix=>location.hash.startsWith(prefix));
+function miaPrivacyOff(){
+ try{return localStorage.getItem(miaStatsOptout)==='1'}catch{return true}
+}
+function miaDNT(){return navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'}
+function miaToggleStatsLabel(){
+ const button=el('miaAnalyticsPrivacy');
+ button.hidden=miaDNT();
+ button.setAttribute('aria-pressed',String(miaPrivacyOff()));
+ button.textContent=miaPrivacyOff()?'Permitir estadísticas anónimas':'Desactivar estadísticas anónimas';
+}
+el('miaAnalyticsPrivacy').addEventListener('click',()=>{
+ try{
+  if(miaPrivacyOff())localStorage.removeItem(miaStatsOptout);else{
+   localStorage.setItem(miaStatsOptout,'1');localStorage.removeItem(miaStatsBrowser);
+   miaAnalyticsID=null;miaSignals.clear();miaSentSignals.clear();
+  }
+ }catch{}
+ miaToggleStatsLabel();
+});
+miaToggleStatsLabel();
+function miaBrowserID(){
+ if(miaAnalyticsID)return miaAnalyticsID;
+ try{
+  let value=JSON.parse(localStorage.getItem(miaStatsBrowser)||'null');
+  if(!value?.id||!Number.isFinite(value.created)||Date.now()-value.created>90*86400000){
+   value={id:crypto.randomUUID(),created:Date.now()};
+   localStorage.setItem(miaStatsBrowser,JSON.stringify(value));
+  }
+  return (miaAnalyticsID=value.id);
+ }catch{return null}
+}
+function trackMiaSignal(signal,id,immediate=false){
+ if(miaPreviewStats||miaDNT()||miaPrivacyOff()||document.body.classList.contains('admin-open')||!miaBrowserID())return;
+ const k=signal+':'+(id||'');
+ if(!miaSentSignals.has(k)&&!miaSignals.has(k))miaSignals.set(k,signal?[signal,String(id)]:[0]);
+ if(immediate){flushMiaSignals();return}
+ if(miaSignalTimer===null)miaSignalTimer=setTimeout(flushMiaSignals,350);
+}
+function flushMiaSignals(){
+ clearTimeout(miaSignalTimer);miaSignalTimer=null;
+ if(miaPrivacyOff()||miaDNT()||!miaSignals.size)return;
+ const browser=miaBrowserID();
+ if(!browser)return;
+ while(miaSignals.size){
+  const entries=Array.from(miaSignals.entries()).slice(0,120);
+  for(const [key] of entries){miaSignals.delete(key);miaSentSignals.add(key)}
+  fetch(SUPABASE_URL+'/rest/v1/rpc/mia_record_signals_v1',{
+   method:'POST',keepalive:true,referrerPolicy:'no-referrer',
+   headers:{apikey:KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_browser:browser,p_signals:entries.map(entry=>entry[1])})
+  }).then(res=>{if(!res.ok)throw Error()}).catch(()=>{for(const [key] of entries)miaSentSignals.delete(key)});
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushMiaSignals()});
+
+let miaStatsRequest=0,miaStatsData=null,miaStatsCache=null;
+function resetMiaStats(){
+ ++miaStatsRequest;miaStatsData=null;miaStatsCache=null;
+ el('miaStatsReport').hidden=true;el('miaStatsCards').replaceChildren();el('miaStatsTrend').replaceChildren();
+ el('miaStatsProducts').replaceChildren();el('miaStatsStatus').textContent='';
+}
+const miaInteger=new Intl.NumberFormat('es-AR');
+function renderMiaProductStats(){
+ const box=el('miaStatsProducts'),choice=el('miaStatsOrder').value;
+ const rows=Array.isArray(miaStatsData?.products)?miaStatsData.products.slice():[];
+ rows.sort((a,b)=>b[choice]-a[choice]||b.interested-a.interested||a.name.localeCompare(b.name,'es'));
+ if(!rows.length){box.textContent='Todavía no se registraron interacciones con productos en este período.';return}
+ box.innerHTML='<div class="mia-stats-table" tabindex="0" aria-label="Interacción por producto"><table><thead><tr><th scope="col">Modelo</th><th scope="col">Interesados</th><th scope="col">Aperturas</th><th scope="col">Al pedido</th><th scope="col">Consultas</th></tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th>'+['interested','opens','cart','inquiries'].map(k=>'<td>'+miaInteger.format(Number(row[k])||0)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function renderMiaStats(data){
+ miaStatsData=data;
+ el('miaStatsStatus').textContent=data.visits?'':'Todavía no se registraron visitas en este período.';
+ el('miaStatsCards').innerHTML=[['Visitantes estimados','visitors'],['Visitas diarias acumuladas','visits'],['Aperturas de fichas','opens'],['Agregados al pedido','cart'],['Visitantes con consulta preparada','inquiries']]
+  .map(([label,key])=>'<div class="mia-stats-card"><strong>'+miaInteger.format(Number(data[key])||0)+'</strong><span>'+label+'</span></div>').join('');
+ const days=Array.isArray(data.daily)?data.daily:[],max=Math.max(1,...days.map(d=>Number(d.visits)||0));
+ el('miaStatsTrend').innerHTML=days.slice().reverse().map(d=>{
+  const date=String(d.date).split('-').reverse().join('/'),n=Number(d.visits)||0;
+  return '<div class="mia-stats-day"><time datetime="'+esc(d.date)+'">'+esc(date)+'</time><meter min="0" max="'+max+'" value="'+n+'" aria-label="'+esc(date+': '+n+' visitas')+'"></meter><span>'+miaInteger.format(n)+'</span></div>';
+ }).join('');
+ renderMiaProductStats();el('miaStatsReport').hidden=false;
+}
+async function loadMiaStats(force=false){
+ if(!isAdmin||!sb)return;
+ const days=Number(el('miaStatsDays').value),request=++miaStatsRequest,status=el('miaStatsStatus');
+ if(!force&&miaStatsCache?.days===days&&Date.now()-miaStatsCache.at<60000){renderMiaStats(miaStatsCache.data);return}
+ status.textContent='Cargando estadísticas…';el('miaStatsReport').hidden=true;
+ try{
+  const {data,error}=await sb.rpc('mia_stats_dashboard_v1',{p_days:days});
+  if(request!==miaStatsRequest||!isAdmin)return;
+  if(error||!data)throw Error();
+  miaStatsCache={days,data,at:Date.now()};
+  renderMiaStats(data);
+ }catch{if(request===miaStatsRequest&&isAdmin)status.textContent='No se pudieron cargar. Tocá Actualizar para volver a intentar.'}
+}
+el('miaStatsDays').addEventListener('change',()=>loadMiaStats());
+el('miaStatsReload').addEventListener('click',()=>loadMiaStats(true));
+el('miaStatsOrder').addEventListener('change',renderMiaProductStats);
+
 const orderChatUrl='https://wa.me/'+WA;
 function prepareOrderHandoff(message){
  const url=orderChatUrl+'?text='+encodeURIComponent(message);
@@ -1210,22 +1448,34 @@ async function sendWhatsApp(){
  const name=el('customer').value.trim();if(!name)return report('Ingresá tu nombre');
  const phone=el('phone').value.trim(),notes=el('notes').value.trim();
  const cartBefore=JSON.stringify(cart),fieldsChanged=()=>cartBefore!==JSON.stringify(cart)||[name,phone,notes].some((v,i)=>v!==el(['customer','phone','notes'][i]).value.trim());
- const ids=[...new Set(cart.map(x=>x.product))];const current=new Set();
+ const ids=[...new Set(cart.map(x=>x.product))];const current=new Map(),latestOptions=[];
  button.disabled=true;button.textContent='Preparando tu pedido…';
  try{
   try{
    for(let i=0;i<ids.length;i+=40){
-    const result=await sb.from('mia_products').select('id,active,sold_out').in('id',ids.slice(i,i+40));
+    const result=await sb.from('mia_products').select('id,active,sold_out,price_dozen').in('id',ids.slice(i,i+40));
     if(result.error)throw result.error;
-    result.data.filter(p=>p.active&&!p.sold_out).forEach(p=>current.add(p.id));
+    result.data.filter(p=>p.active&&!p.sold_out).forEach(p=>current.set(p.id,p));
    }
   }catch{return report('No se pudo verificar la disponibilidad. Volvé a intentar.')}
   if(fieldsChanged())return report('El pedido cambió. Revisalo y volvé a enviarlo.');
-  if(cart.some(item=>!current.has(item.product))){
-   const removed=cart.filter(item=>!current.has(item.product));
-   cart=cart.filter(item=>current.has(item.product));persistOrder();
+  try{
+   const pairIds=[...new Set(cart.filter(x=>!isAssorted(x)&&current.has(x.product)).map(x=>x.product))];
+   for(let i=0;i<pairIds.length;i+=40){
+    const result=await loadAllVariants(pairIds.slice(i,i+40));if(result.error)throw result.error;
+    latestOptions.push(...result.data);
+   }
+  }catch{return report('No se pudo verificar la disponibilidad de calces y colores. Volvé a intentar.')}
+  if(fieldsChanged())return report('El pedido cambió. Revisalo y volvé a enviarlo.');
+  const optionsByProduct=groupCatalogVariants(latestOptions);
+  const validItem=item=>current.has(item.product)&&(isAssorted(item)?
+   Number(current.get(item.product).price_dozen)>0:
+   !!pairOptionForOrder(item,optionsByProduct.get(String(item.product))||[]));
+  if(cart.some(item=>!validItem(item))){
+   const removed=cart.filter(item=>!validItem(item));
+   cart=cart.filter(validItem);persistOrder();
    el('count').textContent='('+cartQty()+')';renderCart();await load();
-   return report('Revisá tu pedido. Ya no está disponible: '+[...new Set(removed.map(item=>item.name))].join(', '));
+   return report('Revisá tu pedido. Ya no está disponible: '+[...new Set(removed.map(item=>isAssorted(item)?item.name+' (docena)':item.name+' · '+item.color+' · '+item.size))].join(', '));
   }
   const charges=modelCharges(),total=fmt(cartTotal()),qty=cartQty(),lineCount=cart.length;
   const itemSummary=cart.map(x=>isAssorted(x)?`• ${x.name} / ${assortedLabel(x.qty)}`:`• ${x.name} / Talle ${x.size} / ${x.color} / ${x.qty} u.${charges.get(x.product).detail?'':' × '+fmt(cartUnitPrice(x))+' = '+fmt(x.qty*cartUnitPrice(x))+(cartHasPromo(x)?' (mayorista)':'')}`);
@@ -1237,6 +1487,7 @@ async function sendWhatsApp(){
   const footer=['Total estimado: '+total,notes?'Notas: '+notes:'','Quedo a la espera de confirmación de disponibilidad y precio.'].filter(Boolean);
   const full=[...header,...itemSummary,...grouped,...footer].join('\n');
   const compact=[...header,'Cantidad: '+qty+' pares en '+lineCount+' renglones (incluye docenas).',...footer].join('\n');
+  ids.forEach(id=>trackMiaSignal(3,id));flushMiaSignals();
   prepareOrderHandoff((orderChatUrl+'?text='+encodeURIComponent(full)).length<=ORDER_WHATSAPP_URL_BUDGET?full:compact);
  }catch{
   report('No se pudo crear el enlace del pedido. Tu carrito sigue guardado. Volvé a intentar.');
@@ -1244,24 +1495,254 @@ async function sendWhatsApp(){
   button.disabled=false;button.textContent='Enviar consulta por WhatsApp';
  }
 }
-async function refreshAdmin(){if(!sb){el('login').classList.remove('hidden');el('adminArea').classList.add('hidden');msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');return}let {data:{user}}=await sb.auth.getUser();isAdmin=false;if(user){let r=await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!r.data}el('login').classList.toggle('hidden',isAdmin);el('adminArea').classList.toggle('hidden',!isAdmin);if(isAdmin){await load();renderAdmin()}}async function login(){if(!sb)return msg('Supabase no está disponible. Recargá la página.');let {error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error)return msg('No se pudo ingresar: '+error.message);el('password').value='';await refreshAdmin();if(!isAdmin)msg('Tu cuenta existe, pero no está habilitada en mia_admins')}async function logout(){if(!sb)return;await sb.auth.signOut();isAdmin=false;await refreshAdmin();msg('Sesión cerrada')}function clearForm(){for(const id of ['pid','pname','pprice','pprice3','pdozen','pdesc','pimage'])el(id).value='';el('pcategory').value='Calzados';el('paudience').value='Todos';el('pactive').checked=true;el('formTitle').textContent='Nuevo producto'}async function saveProduct(){
- if(!isAdmin)return;
- const name=el('pname').value.trim(),price=Number(el('pprice').value),raw3=el('pprice3').value.trim(),price3=raw3===''?null:Number(raw3);
- if(!name||!Number.isFinite(price)||price<=0)return msg('Completá nombre y precio por unidad válido');
- if(price3!==null&&(!Number.isFinite(price3)||price3<=0||price3>price))return msg('El precio desde 3 debe ser mayor que cero y no superar el precio por unidad');
- const dozen=el("pdozen").value.trim();
- if(!validDozen(dozen,price3||price))return msg("Revisá el total de la docena: debe ser positivo y no superar el valor de 12 pares.");
- const o={name,price,price_dozen:dozen ? Number(dozen) : null,price_from_3:price3,category:el('pcategory').value.trim()||'Calzados',audience:el('paudience').value,description:el('pdesc').value.trim(),image_url:el('pimage').value.trim()||null,active:el('pactive').checked};
- const id=el('pid').value;const r=id?await sb.from('mia_products').update(o).eq('id',id):await sb.from('mia_products').insert(o);
- if(r.error)return msg('Error al guardar: '+r.error.message+'. ¿Ejecutaste el SQL de precios?');
- clearForm();await load();msg('Producto y precios guardados');
+let adminAccessRequest=null,adminAccessRevision=0;
+function showAdminAccess(userId){
+ if(userId===null)resetMiaStats();
+ adminCatalogScope=userId;
+ isAdmin=userId!==null;
+ el('login').classList.toggle('hidden',isAdmin);
+ el('adminArea').classList.toggle('hidden',!isAdmin);
 }
-function editProduct(id){let p=products.find(x=>x.id===id);if(!p)return;for(const [key,val] of Object.entries({pid:p.id,pname:p.name,pprice:p.price,pprice3:p.price_from_3??'',pdozen:p.price_dozen??'',pcategory:p.category,paudience:p.audience,pdesc:p.description,pimage:p.image_url||''}))el(key).value=val;el('pactive').checked=p.active;el('formTitle').textContent='Editar producto';setAdminTab('agregar');el('formTitle').scrollIntoView({behavior:'smooth'})}function renderAdmin(){
+function refreshAdmin(verifiedUser=undefined){
+ if(!sb){
+  showAdminAccess(null);
+  msg('No se pudo conectar a Supabase. Revisá tu conexión y actualizá la página.');
+  return Promise.resolve(false);
+ }
+ if(verifiedUser===undefined&&adminAccessRequest)return adminAccessRequest;
+ const revision=++adminAccessRevision;
+ const task=(async()=>{
+  try{
+   let user=verifiedUser;
+   if(user===undefined){
+    const {data,error}=await sb.auth.getUser();
+    if(error&&error.name!=='AuthSessionMissingError'&&error.code!=='session_not_found')throw error;
+    user=data?.user;
+   }
+   if(revision!==adminAccessRevision)return false;
+   const membership=user?await sb.from('mia_admins').select('user_id').eq('user_id',user.id).maybeSingle():null;
+   if(revision!==adminAccessRevision)return false;
+   if(membership?.error)throw membership.error;
+   if(!membership?.data){
+    showAdminAccess(null);
+    if(verifiedUser)msg('Tu cuenta existe, pero todavía no tiene acceso de administración.');
+    return false;
+   }
+   showAdminAccess(user.id);
+   if(el('miaStatsReport').closest('[data-pane]').classList.contains('active'))loadMiaStats();
+   if(catalogReady&&catalogLoadedScope===user.id)drawOpenAdminProducts();
+   else if(activeAdminProducts())el('adminProducts').textContent='Cargando productos…';
+   void load({reuse:true,scope:user.id}).catch(()=>{if(isAdmin)msg('No se pudieron cargar los productos. Probá actualizarlos desde Ajustes.');});
+   return true;
+  }catch{
+   if(revision===adminAccessRevision){showAdminAccess(null);msg('No se pudo verificar el acceso al administrador. Volvé a intentar.');}
+   return false;
+  }
+ })();
+ adminAccessRequest=task;
+ void task.then(()=>{if(adminAccessRequest===task)adminAccessRequest=null;});
+ return task;
+}
+async function login(){
+ if(!sb)return msg('Supabase no está disponible. Recargá la página.');
+ const button=el('adminLoginButton');
+ if(button.disabled)return;
+ button.disabled=true;button.textContent='Ingresando…';
+ try{
+  const {data,error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
+  if(error||!data?.user)return msg('No se pudo ingresar. Revisá el correo y la contraseña e intentá de nuevo.');
+  el('password').value='';
+  el('adminNotice').textContent='';
+  await refreshAdmin(data.user);
+ }catch{msg('No se pudo conectar para ingresar. Volvé a intentar.');}
+ finally{button.disabled=false;button.textContent='Ingresar';}
+}
+async function logout(){
+ if(!sb)return;
+ ++adminAccessRevision;
+ adminAccessRequest=null;
+ showAdminAccess(null);
+ el('adminProducts').replaceChildren();
+ try{
+  const {error}=await sb.auth.signOut();
+  if(error)throw error;
+  // Drop any privileged in-flight response rather than allowing it to replace public data.
+  void load({reuse:true,scope:null}).catch(()=>{});
+  msg('Sesión cerrada');
+ }catch{msg('No se pudo cerrar la sesión. Volvé a intentar.');}
+}
+let editorProductBaseline=null,editorVariantRows=[],editorRename=null,editorObjectUrl='',editorBusy=false;
+const editorFieldIds={name:'pname',description:'pdesc',category:'pcategory',audience:'paudience',price:'pprice',price_from_3:'pprice3',price_dozen:'pdozen',image_url:'pimage'};
+function editorStatus(message){el('editorStatus').textContent=message;}
+function editorHint(message){el('editorVariantHint').textContent=message;}
+function editorReadProduct(){
+ const p=Object.fromEntries(Object.entries(editorFieldIds).map(([key,id])=>[key,el(id).value.trim()]));
+ p.category=p.category||'Calzados';p.audience=p.audience||'Todos';
+ p.price=Number(p.price);p.price_from_3=p.price_from_3===''?null:Number(p.price_from_3);
+ p.price_dozen=p.price_dozen===''?null:Number(p.price_dozen);p.image_url=p.image_url||null;
+ p.active=el('pactive').checked;p.sold_out=el('psoldout').checked;
+ return p;
+}
+function editorUrlValid(value){
+ if(!value)return true;
+ try{const url=new URL(value);return url.protocol==='https:'||url.protocol==='http:';}
+ catch{return false;}
+}
+function editorPreviewPhoto(){
+ if(editorObjectUrl){URL.revokeObjectURL(editorObjectUrl);editorObjectUrl='';}
+ const field=el('editorPhotoFile'),url=el('pimage').value.trim();
+ const file=field.files?.[0],preview=el('editorPhotoPreview');
+ if(file)editorObjectUrl=URL.createObjectURL(file);
+ const src=editorObjectUrl||(editorUrlValid(url)?url:'');
+ if(src){preview.hidden=false;preview.src=src;}
+ else{preview.hidden=true;preview.removeAttribute('src');}
+}
+function editorVariantKey(row){return JSON.stringify([String(row.size),String(row.color)]);}
+function editorVariantChanged(row){return row.initial!==row.available;}
+function editorVariantChanges(){
+ return editorVariantRows.filter(editorVariantChanged)
+ .map(({size,color,available})=>({size,color,available}));
+}
+function editorCancelVariant(clear=true){
+ editorRename=null;
+ el('editorAddVariant').textContent='Agregar combinación';
+ el('editorCancelVariant').hidden=true;
+ if(clear){el('editorSizes').value='';el('editorColor').value='';editorHint('');}
+}
+function editorRenderVariants(){
+ const list=el('editorVariantList');
+ const labelled=editorVariantRows.map((r,index)=>({r,index}))
+  .sort((a,b)=>a.r.color.localeCompare(b.r.color,'es')||a.r.size.localeCompare(b.r.size,'es',{numeric:true}));
+ list.innerHTML=labelled.map(({r,index})=>{
+  const label='Calce '+r.size+' · '+r.color;
+  return '<div class="editor-option-row"><strong>'+esc(label)+'</strong>'+
+   '<label class="editor-option-state"><input type="checkbox" data-editor-toggle="'+index+'" aria-label="'+esc(label)+': disponible" '+(r.available?'checked':'')+'><span>'+(r.available?'Disponible':'Agotado')+'</span></label>'+
+   '<button type="button" class="light" data-editor-change="'+index+'" aria-label="Cambiar '+esc(label)+'">Cambiar</button></div>';
+ }).join('')||'<p class="muted">Sin combinaciones cargadas. Los clientes consultarán el calce y el color por WhatsApp.</p>';
+}
+function editorDraftChanged(){
+ if(!editorProductBaseline)return false;
+ return !!el('editorPhotoFile').files?.length||!!editorVariantChanges().length||editorRename!==null||
+  !!el('editorSizes').value.trim()||!!el('editorColor').value.trim()||
+  JSON.stringify(editorProductBaseline)!==JSON.stringify(editorReadProduct());
+}
+function editorSetProduct(p=null){
+ const photo=el('editorPhotoFile');photo.value='';
+ const values=p||{name:'',description:'',category:'Calzados',audience:'Todos',price:'',price_from_3:'',price_dozen:'',image_url:''};
+ for(const [key,id] of Object.entries(editorFieldIds))el(id).value=values[key]??'';
+ if(p?.audience&&!el('paudience').value){el('paudience').add(new Option(p.audience,p.audience));el('paudience').value=p.audience;}
+ el('pid').value=p?.id||'';el('pactive').checked=p?p.active:true;el('psoldout').checked=!!p?.sold_out;
+ el('formTitle').textContent=p?'Editar '+p.name:'Nuevo producto';
+ editorVariantRows=(p?(allVariantsByProduct.get(String(p.id))||[]):[]).map(v=>({
+  size:String(v.size),color:String(v.color),available:isVariantAvailable(v),initial:isVariantAvailable(v)
+ }));
+ editorCancelVariant();editorRenderVariants();editorPreviewPhoto();
+ editorStatus('');editorProductBaseline=editorReadProduct();
+}
+function clearForm(){editorSetProduct();}
+function newProductDraft(){
+ if(!isAdmin||editorBusy)return;
+ if(editorDraftChanged()&&!confirm('Hay cambios sin guardar. ¿Descartarlos y empezar un producto nuevo?'))return;
+ clearForm();setAdminTab('agregar');el('pname').focus();
+}
+function editProduct(id,opts={}){
+ if(!isAdmin||(!opts.afterSave&&editorBusy))return;
+ if(!catalogReady||(typeof adminProductsReady==='function'&&!adminProductsReady()))return msg('Todavía estamos cargando los calces y colores. Intentá nuevamente en un momento.');
+ const p=products.find(x=>String(x.id)===String(id));if(!p)return;
+ if(!opts.afterSave&&String(id)!==el('pid').value&&editorDraftChanged()&&!confirm('Hay cambios sin guardar. ¿Descartarlos?'))return;
+ if(opts.afterSave||String(id)!==el('pid').value)editorSetProduct(p);
+ setAdminTab('agregar');
+ if(!opts.afterSave)el('formTitle').scrollIntoView({block:'start',behavior:'smooth'});
+}
+function editorAddCombination(){
+ const requested=el('editorSizes').value.trim(),enteredColor=el('editorColor').value.trim();
+ const sizes=quickSizes(requested);
+ if(!requested||!enteredColor||!sizes.length||enteredColor.length>120||sizes.some(n=>String(n).length>120))
+  return editorHint('Completá el calce y el color.');
+ if(editorRename&&sizes.length!==1)return editorHint('Para cambiar una combinación, ingresá un solo calce.');
+ const equal=(a,b)=>a.trim().toLocaleLowerCase('es')===b.trim().toLocaleLowerCase('es');
+ let added=0,reactivated=0,existing=0;
+ for(const s of sizes){
+  const size=String(s),color=editorVariantRows.find(r=>equal(r.color,enteredColor))?.color||enteredColor;
+  const target=editorVariantRows.find(r=>equal(r.size,size)&&equal(r.color,color));
+  if(editorRename&&target&&editorVariantKey(editorRename)===editorVariantKey(target)){
+   editorCancelVariant();return editorHint('La combinación sigue igual.');
+  }
+  if(target){
+   if(target.available)existing++;
+   else{target.available=editorRename?editorRename.available:true;reactivated++;}
+  }else{
+   editorVariantRows.push({size,color,available:editorRename?editorRename.available:true,initial:null});added++;
+  }
+ }
+ if(editorRename)editorRename.available=false;
+ const renamed=!!editorRename;
+ editorCancelVariant();editorRenderVariants();
+ editorHint(renamed?'Cambio listo. La combinación anterior se desactiva al guardar.':
+  (added||reactivated)?[(added?added+' nueva(s)':''),(reactivated?reactivated+' reactivada(s)':''),(existing?existing+' ya existente(s)':'')].filter(Boolean).join(' · ')+'. Guardá el producto para aplicar.':'Esas combinaciones ya están disponibles.');
+}
+async function saveProduct(event){
+ event?.preventDefault();
+ if(!isAdmin||editorBusy)return;
+ if(editorRename||el('editorSizes').value.trim()||el('editorColor').value.trim())
+  return editorStatus('Agregá o cancelá primero la combinación pendiente.');
+ const p=editorReadProduct(),id=el('pid').value||null, file=el('editorPhotoFile').files?.[0];
+ if(!p.name||!Number.isFinite(p.price)||p.price<=0)return editorStatus('Completá el nombre y un precio válido por par.');
+ if(p.price_from_3!==null&&(!Number.isFinite(p.price_from_3)||p.price_from_3<=0||p.price_from_3>p.price))
+  return editorStatus('El precio desde 3 debe ser mayor que cero y no superar el precio por par.');
+ if(!validDozen(p.price_dozen,p.price_from_3||p.price))
+  return editorStatus('El precio por docena debe ser positivo y no superar el valor de 12 pares.');
+ if(!file&&!editorUrlValid(p.image_url))return editorStatus('Pegá un enlace válido de la foto (http o https).');
+ if(file&&(!/^image\/(?:jpeg|png|webp|avif)$/i.test(file.type)||file.size>25*1024*1024))
+  return editorStatus('Usá una imagen JPEG, PNG, WebP o AVIF de hasta 25 MB.');
+ const optionChanges=editorVariantChanges();
+ let patch=id?Object.fromEntries(Object.entries(p).filter(([k,v])=>v!==editorProductBaseline?.[k])):p;
+ if(id&&!file&&!optionChanges.length&&!Object.keys(patch).length)return editorStatus('No hay cambios para guardar.');
+ editorBusy=true;el('editorControls').disabled=true;
+ editorStatus(file?'Subiendo la nueva foto…':'Guardando…');
+ try{
+  if(file){
+   patch.image_url=await quickUploadPhoto(file);
+   el('pimage').value=patch.image_url;el('editorPhotoFile').value='';editorPreviewPhoto();
+  }
+  const result=await sb.rpc('mia_admin_save_product_v1',{p_product_id:id,p_product:patch,p_variants:optionChanges});
+  if(result.error||!result.data)throw Error(result.error?.message||'No se pudo confirmar.');
+  const savedId=String(result.data);el('pid').value=savedId;
+  editorProductBaseline=editorReadProduct();
+  for(const row of editorVariantRows)row.initial=row.available;
+  editorStatus('Producto guardado.');
+  try{await load();editProduct(savedId,{afterSave:true});editorStatus('Producto guardado.');}
+  catch{editorStatus('Producto guardado. Recargá el catálogo para ver la lista actualizada.');}
+ }catch(error){
+  editorStatus('No se guardaron los cambios. '+(error.message||'Volvé a intentar.'));
+ }finally{editorBusy=false;el('editorControls').disabled=false;}
+}
+el('productEditor').addEventListener('submit',saveProduct);
+el('editorPhotoPreview').addEventListener('error',()=>{el('editorPhotoPreview').hidden=true;});
+el('editorPhotoFile').addEventListener('change',editorPreviewPhoto);
+el('pimage').addEventListener('input',()=>{el('editorPhotoFile').value='';editorPreviewPhoto();});
+el('editorRemovePhoto').addEventListener('click',()=>{el('pimage').value='';el('editorPhotoFile').value='';editorPreviewPhoto();editorStatus('La foto se quitará cuando guardes el producto.');});
+el('editorCancelVariant').addEventListener('click',()=>editorCancelVariant());
+el('editorAddVariant').addEventListener('click',editorAddCombination);
+el('editorVariantList').addEventListener('change',event=>{
+ const input=event.target.closest('[data-editor-toggle]'),row=input&&editorVariantRows[Number(input.dataset.editorToggle)];if(!row)return;
+ row.available=input.checked;
+ input.nextElementSibling.textContent=row.available?'Disponible':'Agotado';
+ editorHint('Guardá el producto para aplicar la disponibilidad.');
+});
+el('editorVariantList').addEventListener('click',event=>{
+ const button=event.target.closest('[data-editor-change]'),row=button&&editorVariantRows[Number(button.dataset.editorChange)];if(!row)return;
+ editorRename=row;el('editorSizes').value=row.size;el('editorColor').value=row.color;
+ el('editorAddVariant').textContent='Cambiar combinación';el('editorCancelVariant').hidden=false;el('editorSizes').focus();
+ editorHint('Al cambiar un calce o color, se desactiva la combinación anterior sin borrarla.');
+});
+editorSetProduct();
+function renderAdmin(){
+ if(typeof adminProductsReady==='function'&&!adminProductsReady()){el('adminProducts').textContent=isAdmin?'Cargando productos…':'';return;}
  el('adminProducts').innerHTML=products.filter(p=>p.name.toLowerCase().includes((el('adminSearch')?.value||'').toLowerCase())).map(p=>`<div class="model-item">
  <div class="model-line">${p.image_url?`<img class="model-img" src="${esc(p.image_url)}" loading="lazy" alt="">`:''}<div class="model-info"><strong>${esc(p.name)}</strong><div class="muted">Unidad ${fmt(p.price)}${Number(p.price_from_3)>0?` · Desde 3 ${fmt(p.price_from_3)}`:''} ${Number(p.price_dozen)>0?' · Docena '+fmt(p.price_dozen):''} · ${p.active?'Visible':'Oculto'} · ${p.sold_out?'Agotado':'Disponible'}</div></div><button class="light" onclick="editProduct('${p.id}')">Editar</button></div>
  <div class="model-actions" data-model="${esc(p.id)}"><button type="button" class="light" data-action="availability">${p.sold_out?'Volver a poner disponible':'Marcar como agotado'}</button><button type="button" class="danger" data-action="delete">Borrar artículo</button></div>
- <details><summary>Talles y colores</summary><div id="vars-${p.id}">${variants.filter(v=>v.product_id===p.id).map(v=>`<div class="row"><span>Talle ${esc(v.size)} · Color ${esc(v.color)}</span></div>`).join('')||'<p class="muted">Todavía sin talles y colores. Los clientes podrán consultarlos por WhatsApp.</p>'}</div>
- <div class="line" style="margin-top:10px"><input id="size-${p.id}" placeholder="Talles (ej. 38, 40 o 38 al 43)"><input id="color-${p.id}" placeholder="Color"><button onclick="addVariant('${p.id}')">Agregar talle/color</button></div></details>
+ <p class="muted">${(variantsByProduct.get(String(p.id))||[]).length} de ${(allVariantsByProduct.get(String(p.id))||[]).length} combinaciones disponibles · Editá el modelo para cambiarlas.</p>
  </div>`).join('')||(products.length?'<p>No se encontraron modelos con ese nombre.</p>':'<p>No hay productos cargados.</p>');
 }
 el('adminProducts').addEventListener('click',async event=>{
@@ -1289,18 +1770,6 @@ el('adminProducts').addEventListener('click',async event=>{
   for(const control of group.querySelectorAll('button'))control.disabled=false;
  }
 });
-async function addVariant(pid){
- const size=el('size-'+pid)?.value.trim(),color=el('color-'+pid)?.value.trim();
- if(!size||!color)return msg('Completá talle y color.');
- const sizes=quickSizes(size);
- if(!sizes.length)return msg('Ingresá al menos un talle.');
- const existing=new Set(variants.filter(v=>String(v.product_id)===String(pid)&&v.color.toLowerCase()===color.toLowerCase()).map(v=>String(v.size).toLowerCase()));
- const rows=sizes.filter(n=>!existing.has(n.toLowerCase())).map(n=>({product_id:pid,size:n,color,stock:0}));
- if(!rows.length)return msg('Estos talles ya están cargados para ese color.');
- const r=await sb.from('mia_variants').upsert(rows,{onConflict:'product_id,size,color',ignoreDuplicates:true});
- if(r.error)return msg('Error al guardar talles: '+r.error.message);
- await load();msg('Talles guardados para '+color+': '+rows.map(v=>v.size).join(', '));
-}
 // Carga rápida, adaptada del flujo de Mayorista Barato para calzado.
 let quickDrafts=[],quickCounter=0,quickOpened=false,quickBusy=false;
 const quickEl=id=>document.getElementById(id);
@@ -1520,7 +1989,7 @@ function openBuy(id){
  if(colors.includes(colorFilter))buyState.color=colorFilter;else if(colors.length===1)buyState.color=colors[0];
  const sizeFilter=el('catalogSize').value;
  const match=options.find(v=>v.color===buyState.color&&String(v.size)===sizeFilter);if(match)buyState.variant=String(match.id);
- drawBuyVariants();updateBuy();buyDialog.showModal();el('buyTitle').focus();
+ drawBuyVariants();updateBuy();buyDialog.showModal();el('buyTitle').focus();trackMiaSignal(1,p.id);
 }
 function drawBuyVariants(){
  const options=buyOptions(),colors=[...new Set(options.map(v=>v.color))];
@@ -1538,16 +2007,19 @@ function buyPreview(n){
 function updateBuy(){
  const p=buyProduct();if(!p)return;
  const dozen=buyState.mode==='dozen',unavailable=!p.active||p.sold_out;
+ const noAvailablePairs=!dozen&&!buyOptions().length&&(allVariantsByProduct.get(String(p.id))||[]).length>0;
  el('buyModes').hidden=!(Number(p.price_dozen)>0)||unavailable;
  for(const b of el('buyModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===buyState.mode));
  el('buyPrice').textContent=fmt(dozen?p.price_dozen:p.price)+(dozen?' la docena':' el par');
  el('buyTier').textContent=unavailable?'Este modelo está agotado por el momento.':dozen?'Equivale a '+fmt(Number(p.price_dozen)/12)+' por par.':Number(p.price_from_3)>0?fmt(p.price_from_3)+' por par desde 3 pares surtidos en tu pedido.':'';
- el('buyVariants').hidden=dozen||!buyOptions().length||unavailable;el('buyConsult').hidden=dozen||!!buyOptions().length||unavailable;
- el('buyAssorted').hidden=!dozen||unavailable;el('buyQuantity').hidden=unavailable;
+ el('buyVariants').hidden=dozen||!buyOptions().length||unavailable;
+ el('buyConsult').hidden=dozen||!!buyOptions().length||unavailable;
+ el('buyConsult').textContent=noAvailablePairs?'No hay calces y colores disponibles por par en este momento.':'Talle y color a consultar por WhatsApp.';
+ el('buyAssorted').hidden=!dozen||unavailable;el('buyQuantity').hidden=unavailable||noAvailablePairs;
  el('buyQtyLabel').textContent=dozen?'Cantidad de docenas':'Cantidad de pares';
  const qty=Number(el('buyQty').value),valid=Number.isSafeInteger(qty)&&qty>0&&Number.isSafeInteger(qty*(dozen?12:1));
- el('buyTotal').textContent=unavailable?'':valid?'Total del pedido al agregar: '+fmt(buyPreview(qty*(dozen?12:1))):'Ingresá una cantidad entera mayor que cero.';
- el('buyAdd').disabled=unavailable;el('buyAdd').textContent=unavailable?'Agotado':dozen?'Agregar docena'+(qty===1?'':'s')+' al pedido':'Agregar al pedido';
+ el('buyTotal').textContent=unavailable||noAvailablePairs?'':valid?'Total del pedido al agregar: '+fmt(buyPreview(qty*(dozen?12:1))):'Ingresá una cantidad entera mayor que cero.';
+ el('buyAdd').disabled=unavailable||noAvailablePairs;el('buyAdd').textContent=unavailable||noAvailablePairs?'Agotado':dozen?'Agregar docena'+(qty===1?'':'s')+' al pedido':'Agregar al pedido';
 }
 productGrid.addEventListener('click',event=>{const b=event.target.closest('[data-buy]');if(b)openBuy(b.dataset.buy)});
 buyDialog.querySelector('.buy-close').onclick=()=>buyDialog.close();
@@ -1566,10 +2038,12 @@ el('buyForm').addEventListener('submit',event=>{
  const dozen=buyState.mode==='dozen',qty=Number(el('buyQty').value),n=qty*(dozen?12:1);
  if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(n)){el('buyError').textContent='Ingresá una cantidad entera mayor que cero.';el('buyQty').focus();return}
  if(dozen&&!(Number(p.price_dozen)>0))return;
- const options=buyOptions();const v=dozen?{id:p.id+'-docena'}:options.length?options.find(v=>String(v.id)===buyState.variant&&v.color===buyState.color):{id:p.id+'-consultar',size:'A consultar',color:'A consultar'};
+ const options=buyOptions(),known=(allVariantsByProduct.get(String(p.id))||[]).length;
+ if(!dozen&&known&&!options.length){updateBuy();return}
+ const v=dozen?{id:p.id+'-docena'}:options.length?options.find(v=>String(v.id)===buyState.variant&&v.color===buyState.color):{id:p.id+'-consultar',size:'A consultar',color:'A consultar'};
  if(!v){el('buyError').textContent='Elegí color y número para agregar este par.';(el(buyState.color?'buySizes':'buyColors').querySelector('button'))?.focus();return}
  const item=cart.find(x=>x.variant===v.id);if(item)item.qty+=n;else cart.push({product:p.id,variant:v.id,name:p.name,size:v.size,color:v.color,price:Number(p.price),qty:n});
- persistOrder();el('count').textContent='('+cartQty()+')';updateBar();buyDialog.close();
+ persistOrder();el('count').textContent='('+cartQty()+')';updateBar();buyDialog.close();trackMiaSignal(2,p.id);
  el('buyToast').textContent=(dozen?qty+(qty===1?' docena agregada':' docenas agregadas'):n+(n===1?' par agregado':' pares agregados'))+' a tu pedido';
  clearTimeout(buyToastTimer);buyToastTimer=setTimeout(()=>el('buyToast').textContent='',3200);
 });
